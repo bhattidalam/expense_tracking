@@ -11,8 +11,12 @@ const files = new Map([
 
 const port = Number(process.env.PORT ?? 4173);
 createServer(async (request, response) => {
-  const path = new URL(request.url, 'http://localhost').pathname;
-  const file = files.get(path);
+  const url = URL.parse(request.url, 'http://localhost');
+  if (!url) {
+    response.writeHead(400).end('Invalid request URL');
+    return;
+  }
+  const file = files.get(url.pathname);
   if (!file) {
     response.writeHead(404).end('Page not found');
     return;

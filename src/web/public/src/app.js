@@ -388,20 +388,27 @@ function detailList(fields) {
   return '<dl class="details">' + fields.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('') + '</dl>';
 }
 
-function boot() {
+function restoreFilters() {
   const params = new URLSearchParams(location.search);
-  if ([...get('month').options].some((option) => option.value === params.get('month'))) get('month').value = params.get('month');
-  month = get('month').value;
+  const picker = get('month');
+  const options = Array.from(picker.options);
+  month = (options.find((option) => option.value === params.get('month')) ?? options[0]).value;
+  picker.value = month;
   query = params.get('q') ?? '';
-  const requestedCategory = params.get('category');
-  if (categories.some((category) => category.id === requestedCategory)) categoryFilter = requestedCategory;
+  const category = params.get('category');
+  categoryFilter = categories.some((item) => item.id === category) ? category : 'all';
+}
+
+function boot() {
+  restoreFilters();
   get('navigation').innerHTML = Object.entries(pages).map(([key, [label, , , symbol]]) => '<a href="#' + key + '">' + icon(symbol) + '<span>' + label + '</span></a>').join('');
   fillIcons();
   render();
 
-  addEventListener('hashchange', () => {
-    if (location.hash === '#main') return;
+  addEventListener('popstate', () => {
+    restoreFilters();
     render();
+    if (location.hash === '#main') return;
     get('main').focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   });
