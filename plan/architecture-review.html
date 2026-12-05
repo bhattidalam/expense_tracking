@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Expense Tracking · Architecture review</title>
+<style>
+*{box-sizing:border-box}body{max-width:880px;margin:5vh auto;padding:24px;font:16px/1.5 system-ui;color:#19232b;background:#f7f8fa}h1{font-size:clamp(28px,6vw,48px);line-height:1.08;margin:0}h2{font-size:20px;margin:25px 0 8px}ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;padding:0;counter-reset:step}li{list-style:none;background:white;border:1px solid #c6ced6;border-radius:8px;padding:16px;counter-increment:step}li:before{content:counter(step);display:block;color:#24659b;font-weight:700}li strong{display:block}p{margin:8px 0}a{color:#175788}
+</style><main><h1>Expense Tracking architecture</h1><p>Review proposal for turning the existing dashboard into a persistent, bank-connected app.</p>
+<h2>From bank consent to dashboard</h2><ol><li><strong>Browser</strong>Sign in with Supabase Auth and open Plaid Link.</li><li><strong>Local API</strong>Verify the user, exchange the public token and enqueue sync.</li><li><strong>Sync worker</strong>Fetch account balances and transaction changes from Plaid.</li><li><strong>Supabase Postgres</strong>Store owner-scoped records. The API returns wallet and spending summaries.</li></ol>
+<h2>What the numbers mean</h2><p>Available funds come from the latest CAD chequing snapshots. Monthly spending comes from posted expenses, adjusted for refunds. Transfers and card payments are excluded.</p>
+<h2>Delivery order</h2><p>Identity and storage → persistent dashboard → Plaid Sandbox → webhook recovery → Cloudflare staging.</p>
+<h2>Review decision</h2><p>When a user disconnects a bank, should the app erase imported history immediately or let the user keep it?</p>
+<p><a href="architecture.md">Phased architecture plan</a> · <a href="plaid.md">Plaid Sandbox setup</a></p></main></html>
