@@ -1,0 +1,8 @@
+.taste-skill/
+.DS_Store
+.env
+.env.*
+
+.playwright-mcp/
+node_modules/
+.next/

@@ -1,0 +1,8 @@
+{
+  "name": "expense-tracking",
+  "private": true,
+  "workspaces": ["src/web"],
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env src/web/server.mjs"
+  }
+}
