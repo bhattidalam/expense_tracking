@@ -1,4 +1,5 @@
 .taste-skill/
+.agents/skills/
 .DS_Store
 .env
 .env.*
