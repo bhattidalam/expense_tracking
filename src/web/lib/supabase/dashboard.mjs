@@ -1,0 +1,214 @@
+import { RequestError } from '../http.mjs';
+import { balances, calendarDate, categories, creditBalance, isDate, isMonth, isUuid, monthOffset, reportingActivity, summarize } from '../reporting.mjs';
+
+const transactionFields = 'id,account_id,reporting_date,amount_minor,currency,merchant,category,pending,kind,source';
+const accountFields = 'id,connection_id,name,mask,type,subtype,currency,available_balance_minor,current_balance_minor,balance_at';
+const sortedTransactions = (query) => query.order('reporting_date', { ascending: false }).order('id', { ascending: false });
+
+async function checked(result) {
+  const { data, error } = await result;
+  if (error) throw error;
+  return data;
+}
+
+async function reportingDate(db) {
+  const profile = await checked(db.from('profiles').select('time_zone').maybeSingle());
+  return calendarDate(profile?.time_zone || undefined);
+}
+
+export async function listAccounts(db) {
+  const [accounts, connections] = await Promise.all([
+    checked(db.from('accounts').select(accountFields).order('name').order('id')),
+    checked(db.from('connection_statuses').select('id,institution_name,status,last_successful_sync_at').order('institution_name')),
+  ]);
+  return { accounts, connections };
+}
+
+function monthQuery(query, month) {
+  return query.gte('reporting_date', month + '-01').lt('reporting_date', monthOffset(month, 1) + '-01');
+}
+
+function after(query, cursor) {
+  if (!cursor) return query;
+  const [date, id] = cursor.split('~');
+  if (!isDate(date) || !isUuid(id) || cursor !== date + '~' + id) {
+    throw new RequestError(400, 'The transaction cursor is invalid.');
+  }
+  return query.or('reporting_date.lt.' + date + ',and(reporting_date.eq.' + date + ',id.lt.' + id + ')');
+}
+
+const cursorFor = (record) => record.reporting_date + '~' + record.id;
+
+function merchantPattern(merchant) {
+  return merchant.replace(/[\\%_*]/g, '\\$&');
+}
+
+async function flagManualDuplicates(db, records) {
+  const manual = records.filter((record) => record.source === 'manual' && record.account_id);
+  if (!manual.length) return records;
+  const matches = await checked(db.from('transactions').select('account_id,reporting_date,amount_minor,merchant')
+    .eq('source', 'plaid').eq('kind', 'purchase').eq('pending', false).eq('currency', 'CAD')
+    .in('account_id', [...new Set(manual.map((record) => record.account_id))])
+    .in('reporting_date', [...new Set(manual.map((record) => record.reporting_date))])
+    .in('amount_minor', [...new Set(manual.map((record) => record.amount_minor))]));
+  const duplicateKey = (record) => JSON.stringify([
+    record.account_id, record.reporting_date, record.amount_minor, record.merchant.trim().toLocaleLowerCase('en-CA'),
+  ]);
+  const keys = new Set(matches.map(duplicateKey));
+  return records.map((record) => record.source === 'manual' && keys.has(duplicateKey(record))
+    ? { ...record, possibleDuplicate: true }
+    : record);
+}
+
+async function matchRefunds(db, records) {
+  const matched = new Set();
+  for (const refund of records.filter((record) => record.kind === 'refund' && record.account_id)) {
+    const start = new Date(refund.reporting_date + 'T00:00:00Z');
+    start.setUTCDate(start.getUTCDate() - 90);
+    const purchase = await checked(db.from('transactions').select('id')
+      .eq('account_id', refund.account_id).eq('kind', 'purchase').eq('pending', false).eq('currency', 'CAD')
+      .eq('source', 'plaid').ilike('merchant', merchantPattern(refund.merchant)).eq('category', refund.category)
+      .gte('reporting_date', start.toISOString().slice(0, 10)).lte('reporting_date', refund.reporting_date)
+      .gte('amount_minor', -refund.amount_minor).limit(1).maybeSingle());
+    if (purchase) matched.add(refund.id);
+  }
+  return records.filter((record) => record.kind !== 'refund' || matched.has(record.id));
+}
+
+function getMonth(search, fallback) {
+  const month = search.get('month') || fallback;
+  if (!isMonth(month)) throw new RequestError(400, 'Choose a valid reporting month.');
+  return month;
+}
+
+function getAccount(search) {
+  const account = search.get('account') || null;
+  if (account && !isUuid(account)) throw new RequestError(400, 'Choose a valid account.');
+  return account;
+}
+
+function classifyRows(records, accounts) {
+  const byId = new Map(accounts.map((account) => [account.id, account]));
+  return records.map((record) => reportingActivity(record, byId.get(record.account_id)));
+}
+
+export async function listTransactions(db, search) {
+  const month = getMonth(search, search.get('month') ? null : (await reportingDate(db)).slice(0, 7));
+  const account = getAccount(search);
+  const category = search.get('category');
+  const merchant = (search.get('query') || '').trim();
+  if (category && !categories.some(({ id }) => id === category)) throw new RequestError(400, 'Choose a valid category.');
+  if (merchant.length > 160) throw new RequestError(400, 'Search text is too long.');
+  let query = monthQuery(db.from('transactions').select(transactionFields), month);
+  if (account) query = query.eq('account_id', account);
+  if (category) query = query.eq('category', category);
+  if (merchant) query = query.ilike('merchant', '%' + merchantPattern(merchant) + '%');
+  const [records, accounts] = await Promise.all([
+    checked(sortedTransactions(after(query, search.get('cursor'))).limit(51)),
+    checked(db.from('accounts').select('id,type')),
+  ]);
+  const transactions = await flagManualDuplicates(db, classifyRows(records.slice(0, 50), accounts));
+  return { transactions, nextCursor: records.length > 50 ? cursorFor(transactions.at(-1)) : null };
+}
+
+async function reportRows(db, firstMonth, lastMonth, account) {
+  const records = [];
+  let cursor;
+  for (;;) {
+    // Build a fresh query each time so the prior page's cursor cannot accumulate.
+    const query = db.from('transactions').select(transactionFields)
+      .gte('reporting_date', firstMonth + '-01').lt('reporting_date', monthOffset(lastMonth, 1) + '-01')
+      .eq('currency', 'CAD').eq('pending', false).in('kind', ['purchase', 'refund']);
+    if (account) query.eq('account_id', account);
+    const page = await checked(sortedTransactions(after(query, cursor)).limit(500));
+    records.push(...page);
+    if (page.length < 500) return records;
+    cursor = cursorFor(page.at(-1));
+  }
+}
+
+async function monthOptions(db, current, account) {
+  const months = new Set([current]);
+  let before = '2100-01-01';
+  for (;;) {
+    const query = db.from('transactions').select('reporting_date').lt('reporting_date', before);
+    if (account) query.eq('account_id', account);
+    const row = await checked(query.order('reporting_date', { ascending: false }).limit(1).maybeSingle());
+    if (!row) break;
+    const month = row.reporting_date.slice(0, 7);
+    months.add(month);
+    before = month + '-01';
+  }
+  return [...months].sort().reverse();
+}
+
+export async function overview(db, search) {
+  const today = await reportingDate(db);
+  const month = getMonth(search, today.slice(0, 7));
+  const account = getAccount(search);
+  const showTrend = search.get('trend') === '1';
+  const previousMonth = monthOffset(month, -1);
+  const [rows, wallet, months] = await Promise.all([
+    reportRows(db, monthOffset(month, showTrend ? -5 : -1), month, account),
+    listAccounts(db),
+    monthOptions(db, today.slice(0, 7), account),
+  ]);
+  const classified = classifyRows(rows, wallet.accounts).filter(({ kind }) => kind === 'purchase' || kind === 'refund');
+  const expenses = await matchRefunds(db, classified);
+  const byMonth = new Map();
+  for (const entry of expenses) {
+    const key = entry.reporting_date.slice(0, 7);
+    if (!byMonth.has(key)) byMonth.set(key, []);
+    byMonth.get(key).push(entry);
+  }
+  const current = byMonth.get(month) || [];
+  const prior = byMonth.get(previousMonth) || [];
+  const earliest = months.at(-1);
+  const trend = showTrend ? Array.from({ length: 6 }, (_, index) => monthOffset(month, index - 5))
+    .filter((key) => key >= earliest)
+    .map((key) => ({ month: key, net: summarize(byMonth.get(key) || []).net })) : [];
+  return {
+    month, today, months, account, wallet, ...summarize(current), available: balances(wallet.accounts),
+    cardBalance: creditBalance(wallet.accounts), priorNet: prior.length ? summarize(prior).net : null,
+    recent: current.slice(0, 5), trend,
+  };
+}
+
+export async function manualPurchase(db, owner, body) {
+  const { accountId, date, cents, category, idempotencyKey } = body;
+  const merchant = typeof body.merchant === 'string' && body.merchant.trim();
+  if (!merchant || merchant.length > 80 || !Number.isSafeInteger(cents) || cents < 1 || cents > 99999999 ||
+      !isDate(date) || !isUuid(accountId) || !isUuid(idempotencyKey) || !categories.some(({ id }) => id === category)) {
+    throw new RequestError(400, 'Enter a CAD amount, merchant, date, category and account.');
+  }
+  const duplicate = async () => {
+    const row = await checked(db.from('transactions').select(transactionFields)
+      .eq('owner_id', owner).eq('idempotency_key', idempotencyKey).maybeSingle());
+    if (!row) return null;
+    if (row.account_id !== accountId || row.reporting_date !== date || row.amount_minor !== cents ||
+        row.merchant !== merchant || row.category !== category) {
+      throw new RequestError(409, 'This purchase key is already in use.');
+    }
+    return { id: row.id };
+  };
+
+  const existing = await duplicate();
+  if (existing) return existing;
+  const [today, account] = await Promise.all([
+    reportingDate(db),
+    checked(db.from('accounts').select('id').eq('id', accountId).eq('currency', 'CAD').maybeSingle()),
+  ]);
+  if (date > today) throw new RequestError(400, 'Choose today or an earlier date.');
+  if (!account) throw new RequestError(404, 'That CAD account is unavailable.');
+  const { data, error } = await db.from('transactions').insert({
+    owner_id: owner, account_id: accountId, reporting_date: date, amount_minor: cents,
+    currency: 'CAD', merchant, category, pending: false, kind: 'purchase', source: 'manual',
+    idempotency_key: idempotencyKey,
+  }).select('id').single();
+  if (error?.code === '23505') {
+    const raced = await duplicate();
+    if (raced) return raced;
+  }
+  if (error) throw error;
+  return data;
+}

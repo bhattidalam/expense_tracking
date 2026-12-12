@@ -1,8 +1,16 @@
 {
   "name": "expense-tracking",
   "private": true,
-  "workspaces": ["src/web"],
+  "workspaces": [
+    "src/web"
+  ],
   "scripts": {
-    "dev": "node --env-file-if-exists=.env src/web/server.mjs"
+    "dev": "node --env-file-if-exists=.env node_modules/next/dist/bin/next dev src/web --hostname 127.0.0.1 --port 4173",
+    "build": "node --env-file-if-exists=.env node_modules/next/dist/bin/next build src/web",
+    "start": "node --env-file-if-exists=.env node_modules/next/dist/bin/next start src/web --hostname 127.0.0.1 --port 4173",
+    "worker": "node --env-file-if-exists=.env --env-file-if-exists=.env.worker src/web/worker.mjs",
+    "test": "node --test src/web/test/*.test.mjs",
+    "start:live": "PLAID_ENV=production SYNC_SERVICE_PORT=4184 node --env-file=.env.plaid-live node_modules/next/dist/bin/next start src/web --hostname 127.0.0.1 --port 4180",
+    "worker:live": "PLAID_ENV=production SYNC_SERVICE_PORT=4184 node --env-file=.env.plaid-live --env-file=.env.plaid-live.worker src/web/worker.mjs"
   }
 }
