@@ -4,6 +4,8 @@ A local dashboard for reviewing CAD expenses across chequing and credit card acc
 
 ## Run locally
 
+For the interactive demo with fictional CAD transactions, run `npm ci` and `npm run dev`, then open [the dashboard](http://127.0.0.1:4173/demo). The local home page also opens this demo. Select the profile photo to sign in to the workspace.
+
 Install Node.js 22.9 or later, Docker, and the Supabase CLI. Keep Docker running while you use the app.
 
 ```sh
@@ -37,7 +39,7 @@ npm run worker
 npm run dev
 ```
 
-Open [Expense Tracking locally](http://127.0.0.1:4173) and sign in as `expense-demo@example.test` with `local-expense-test`. The seed also provides `expense-second@example.test` with the same local-only password and a separate workspace. Supabase applies migrations and loads fictional data on initial startup. An existing local database can apply new migrations with `supabase migration up --workdir src --local`. Reset only a disposable local database if you need to reload the seed.
+Open [the local workspace](http://127.0.0.1:4173/overview) and sign in as `expense-demo@example.test` with `local-expense-test`. The seed also provides `expense-second@example.test` with the same local-only password and a separate workspace. Supabase applies migrations and loads fictional data on initial startup. An existing local database can apply new migrations with `supabase migration up --workdir src --local`. Reset only a disposable local database if you need to reload the seed.
 
 Choose **Connect account** to open Plaid Link. Search for **Tartan-Dominion Bank of Canada** and use the test credentials `user_good` and `pass_good` when prompted. Initial history can take a short time to arrive. Account balances, imported transactions, and manual purchases persist across reloads. The original [interactive prototype](http://127.0.0.1:4173/index.html) remains available for exploring fictional data without signing in. [Plaid Sandbox test credentials](https://plaid.com/docs/sandbox/test-credentials/)
 

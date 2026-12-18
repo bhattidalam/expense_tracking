@@ -12,5 +12,8 @@
     "test": "node --test src/web/test/*.test.mjs",
     "start:live": "PLAID_ENV=production SYNC_SERVICE_PORT=4184 node --env-file=.env.plaid-live node_modules/next/dist/bin/next start src/web --hostname 127.0.0.1 --port 4180",
     "worker:live": "PLAID_ENV=production SYNC_SERVICE_PORT=4184 node --env-file=.env.plaid-live --env-file=.env.plaid-live.worker src/web/worker.mjs"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "0.7.28"
   }
 }
