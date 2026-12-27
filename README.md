@@ -4,7 +4,7 @@ A local dashboard for reviewing CAD expenses across chequing and credit card acc
 
 ## Run locally
 
-For the interactive demo with fictional CAD transactions, run `npm ci` and `npm run dev`, then open [the dashboard](http://127.0.0.1:4173/demo). The local home page also opens this demo. Select the profile photo to sign in to the workspace.
+For the interactive demo with fictional CAD transactions, run `npm ci` and `npm run dev`, then open [the dashboard](http://127.0.0.1:4173/demo). The local home page also opens this demo. Select Sign in to open the workspace.
 
 Install Node.js 22.9 or later, Docker, and the Supabase CLI. Keep Docker running while you use the app.
 

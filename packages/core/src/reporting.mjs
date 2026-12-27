@@ -57,6 +57,34 @@ export function creditBalance(accounts) {
     : null;
 }
 
+// Null when there is no savings account or a balance is missing, so a partial total is never shown.
+export function savingsBalance(accounts) {
+  const savings = accounts.filter((account) => account.currency === 'CAD' && account.type === 'depository' && account.subtype === 'savings');
+  return savings.length && savings.every((account) => Number.isSafeInteger(account.current_balance_minor))
+    ? savings.reduce((sum, account) => sum + account.current_balance_minor, 0)
+    : null;
+}
+
+// The figures for one month, from posted purchases and refunds sorted newest first.
+export function monthReport(expenses, month, earliest, showTrend) {
+  const byMonth = new Map();
+  for (const entry of expenses) {
+    const key = entry.reporting_date.slice(0, 7);
+    if (!byMonth.has(key)) byMonth.set(key, []);
+    byMonth.get(key).push(entry);
+  }
+  const current = byMonth.get(month) || [];
+  const prior = byMonth.get(monthOffset(month, -1));
+  const previous = prior ? summarize(prior) : null;
+  const trend = showTrend ? Array.from({ length: 6 }, (_, index) => monthOffset(month, index - 5))
+    .filter((key) => key >= earliest)
+    .map((key) => ({ month: key, net: summarize(byMonth.get(key) || []).net })) : [];
+  return {
+    ...summarize(current), priorNet: previous?.net ?? null, priorBreakdown: previous?.breakdown ?? null,
+    recent: current.slice(0, 6), trend,
+  };
+}
+
 export function summarize(records) {
   const daily = {};
   const breakdown = Object.fromEntries(categories.map(({ id }) => [id, 0]));
