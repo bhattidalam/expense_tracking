@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { animate, useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { activityLabels, categories } from '@expense/core/reporting.mjs';
 import { Icon } from './icon.jsx';
 
@@ -78,16 +78,21 @@ export function PanelHead({ title, subtitle, children }) {
   return <div className="panel-head"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{children}</div>;
 }
 
-// Counts up to a headline figure. The first frame already holds the real value when motion is reduced.
+// Counts to a headline figure, from zero at first and then from the figure already shown. The first frame already holds the real value when motion is reduced.
 function Figure({ value, currency }) {
   const reduced = useReducedMotion();
   const [shown, setShown] = useState(value);
+  const from = useRef(0);
   useEffect(() => {
     if (reduced || value == null) {
+      from.current = value ?? 0;
       setShown(value);
       return;
     }
-    const controls = animate(0, value, { duration: .7, ease: [.22, .8, .2, 1], onUpdate: (next) => setShown(Math.round(next)) });
+    const controls = animate(from.current, value, { duration: .7, ease: [.22, .8, .2, 1], onUpdate: (next) => {
+      from.current = Math.round(next);
+      setShown(from.current);
+    } });
     return () => controls.stop();
   }, [value, reduced]);
   return money(shown, currency);
@@ -107,7 +112,8 @@ function SpendingChart({ snapshot }) {
   const comparison = change === null ? 'Prior month comparison unavailable' : change === 0 ? 'Same as ' + previous
     : Math.abs(change).toLocaleString('en-CA', { style: 'percent', maximumFractionDigits: 1 }) +
       (change < 0 ? ' less' : ' more') + ' than ' + previous;
-  const selected = active ?? lastDay - 1;
+  // The pointed-at day survives a month change, and the new month may be shorter.
+  const selected = Math.min(active ?? lastDay - 1, lastDay - 1);
   const readout = displayDate(dates[selected]) + ' · ' + money(daily[dates[selected]] || 0);
   function onKeyDown(event) {
     const next = { ArrowLeft: selected - 1, ArrowRight: selected + 1, Home: 0, End: lastDay - 1 }[event.key];
@@ -128,7 +134,7 @@ function SpendingChart({ snapshot }) {
         onPointerLeave={() => setActive(null)}>
         {dates.map((date, index) => {
           const amount = daily[date] || 0;
-          return <div className={'chart-column' + (index === active ? ' active' : '')} key={date}
+          return <div className={'chart-column' + (index === active ? ' active' : '')} key={index}
             onPointerEnter={() => setActive(index)} onPointerDown={() => setActive(index)}><span
               className={amount < 0 ? 'refund-bar' : amount ? '' : 'no-spend'} style={{
                 '--i': index,

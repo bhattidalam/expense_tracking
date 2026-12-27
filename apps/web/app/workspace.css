@@ -25,6 +25,10 @@ main.page-transactions, main.page-accounts, main.page-categories { max-width: 82
 .feedback.danger { border-color: var(--red); }
 .feedback .details { margin-top: 8px; font-size: 13px; }
 
+/* Figures being replaced dim, after a moment so that a quick response does not flicker. */
+.report { transition: opacity .15s; }
+.ledger > .report { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.report[aria-busy="true"] { opacity: .55; transition-delay: .2s; }
 .loading { display: grid; gap: 12px; color: var(--muted); font-size: 13px; }
 .skeleton { display: block; height: 112px; border-radius: var(--radius); background: var(--surface) linear-gradient(var(--fill), var(--fill)) 16px 20px / 40% 14px no-repeat; }
 
@@ -50,7 +54,7 @@ main.page-transactions, main.page-accounts, main.page-categories { max-width: 82
 .chart-bars { display: flex; flex-direction: column; height: 190px; padding-top: 6px; }
 .chart-columns { position: relative; display: flex; flex: 1; gap: clamp(2px, .4vw, 4px); }
 .chart-column { flex: 1; position: relative; }
-.chart-column span { position: absolute; width: 100%; border-radius: 3px; background: var(--accent); transform-origin: bottom; transition: opacity .15s; animation: grow-y .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 12ms); }
+.chart-column span { position: absolute; width: 100%; border-radius: 3px; background: var(--accent); transform-origin: bottom; transition: opacity .15s, height .35s, bottom .35s; animation: grow-y .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 12ms); }
 .chart-columns[data-active="true"] .chart-column:not(.active) span { opacity: .4; }
 .chart-column .no-spend { min-height: 2px; background: var(--fill); }
 .chart-column .refund-bar { background: var(--green); }
@@ -119,13 +123,13 @@ main.page-transactions, main.page-accounts, main.page-categories { max-width: 82
 .category-body { display: block; min-width: 0; }
 .category-line { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
 .category-bar { display: block; height: 6px; margin-block: 6px 4px; overflow: hidden; border-radius: 999px; background: var(--fill); }
-.category-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; animation: grow-x .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 50ms); }
+.category-bar i { display: block; transition: width .35s; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; animation: grow-x .6s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 50ms); }
 .category-list small { display: block; font-size: 12px; }
-.trend-track span { transform-origin: left; animation: grow-x .6s cubic-bezier(.2,.8,.2,1) both; }
+.trend-track span { transition: width .35s; transform-origin: left; animation: grow-x .6s cubic-bezier(.2,.8,.2,1) both; }
 
 .ring { position: relative; align-self: start; position: sticky; top: 160px; }
 .ring svg { width: 100%; transform: rotate(-90deg); }
-.ring circle { fill: none; stroke-width: 14; transition: opacity .15s; cursor: pointer; }
+.ring circle { fill: none; stroke-width: 14; transition: opacity .15s, stroke-dasharray .35s, stroke-dashoffset .35s; cursor: pointer; }
 .ring circle.dim { opacity: .3; }
 .ring > div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
 .ring strong { font-size: 24px; font-variant-numeric: tabular-nums; }
