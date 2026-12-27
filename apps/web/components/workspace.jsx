@@ -19,21 +19,28 @@ const monthFormat = new Intl.DateTimeFormat('en-CA', { month: 'long', timeZone: 
 function ReportFilters({ month, months, account, accounts, onChange }) {
   const year = month.slice(0, 4);
   const years = [...new Set(months.map((value) => value.slice(0, 4)))];
+  const position = months.indexOf(month);
+  const older = months[position + 1];
+  const newer = months[position - 1];
   return <section className="report-filters" aria-label="Reporting filters">
     <div className="report-period">
-      <label className="chip"><span className="sr-only" id="report-month-label">Month</span><select aria-labelledby="report-month-label" value={month} onChange={(event) => onChange({ month: event.target.value })}>
+      <button className="step previous" type="button" aria-label="Previous month" disabled={!older}
+        onClick={() => onChange({ month: older })}><Icon name="down" /></button>
+      <label className="chip"><span className="sr-only" id="report-month-label">Month</span><select name="month" aria-labelledby="report-month-label" value={month} onChange={(event) => onChange({ month: event.target.value })}>
         {months.filter((value) => value.startsWith(year + '-')).map((value) => <option key={value} value={value}>
           {monthFormat.format(new Date(value + '-01T00:00:00Z'))}</option>)}
       </select></label>
-      <label className="chip"><span className="sr-only" id="report-year-label">Year</span><select aria-labelledby="report-year-label" value={year} onChange={(event) => {
+      <label className="chip"><span className="sr-only" id="report-year-label">Year</span><select name="year" aria-labelledby="report-year-label" value={year} onChange={(event) => {
         const nextYear = event.target.value;
         const sameMonth = nextYear + month.slice(4);
         onChange({ month: months.includes(sameMonth) ? sameMonth : months.find((value) => value.startsWith(nextYear + '-')) });
       }}>
         {years.map((value) => <option key={value} value={value}>{value}</option>)}
       </select></label>
+      <button className="step next" type="button" aria-label="Next month" disabled={!newer}
+        onClick={() => onChange({ month: newer })}><Icon name="down" /></button>
     </div>
-    <label className="chip"><span className="sr-only" id="report-account-label">Account</span><select aria-labelledby="report-account-label" value={account}
+    <label className="chip"><span className="sr-only" id="report-account-label">Account</span><select name="account" aria-labelledby="report-account-label" value={account}
       onChange={(event) => onChange({ account: event.target.value })}>
       <option value="">All accounts</option>
       {account && !accounts.some(({ id }) => id === account) && <option value={account}>Unavailable account</option>}
@@ -46,6 +53,7 @@ function ReportFilters({ month, months, account, accounts, onChange }) {
 const linkStorage = 'expense-tracking.plaid-link';
 let scriptPromise;
 let browserClient;
+let lastSession;
 
 function linkErrorDetails(code, metadata) {
   return {
@@ -84,7 +92,7 @@ function loadPlaid() {
 }
 
 function Brand() {
-  return <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span> Expense Tracking</Link>;
+  return <Link className="brand" href="/" translate="no"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span> Expense Tracking</Link>;
 }
 
 function SignIn({ client, live }) {
@@ -109,7 +117,7 @@ function SignIn({ client, live }) {
       <p>{live ? 'Sign in to review your connected accounts and expenses.' : 'Connect simulated accounts and review your expenses in Plaid Sandbox.'}</p>
       {client ? <form className="transaction-form" onSubmit={signIn}>
         <div className="field-group">
-          <label><span className="sr-only">Email</span><input name="email" type="email" placeholder="Email" autoComplete="username" required /></label>
+          <label><span className="sr-only">Email</span><input name="email" type="email" placeholder="Email" spellCheck={false} autoComplete="username" required /></label>
           <label><span className="sr-only">Password</span><input name="password" type="password" placeholder="Password" autoComplete="current-password" required /></label>
         </div>
         {state.message && <p className="error-text" role="alert">{state.message}</p>}
@@ -120,14 +128,14 @@ function SignIn({ client, live }) {
   </main>;
 }
 
-function Modal({ title, onClose, busy, alert, children }) {
+function Modal({ title, onClose, busy, alert, side, children }) {
   const element = useRef(null);
   useEffect(() => {
     const dialog = element.current;
     dialog.showModal();
     return () => { if (dialog.open) dialog.close(); };
   }, []);
-  return <dialog ref={element} className={alert ? 'alert' : 'sheet'} aria-labelledby="workspace-dialog-title" onCancel={(event) => {
+  return <dialog ref={element} className={alert ? 'alert' : side ? 'sheet inspector' : 'sheet'} aria-labelledby="workspace-dialog-title" onCancel={(event) => {
     event.preventDefault();
     if (!busy) onClose();
   }}>
@@ -157,8 +165,8 @@ function ManualForm({ accounts, snapshot, onSubmit, busy, error }) {
   const latest = snapshot.today < end ? snapshot.today : end;
   return <form className="transaction-form" onSubmit={save}>
     <div className="field-group">
-      <label>Merchant<input name="merchant" maxLength={80} required /></label>
-      <label>Amount (CAD)<input name="amount" type="number" inputMode="decimal" min="0.01" max="999999.99" step="0.01" required /></label>
+      <label>Merchant<input name="merchant" maxLength={80} autoComplete="off" required /></label>
+      <label>Amount (CAD)<input name="amount" type="number" inputMode="decimal" autoComplete="off" min="0.01" max="999999.99" step="0.01" required /></label>
       <label>Date<input name="date" type="date" defaultValue={latest} max={snapshot.today} required /></label>
     </div>
     <div className="field-group">
@@ -182,7 +190,8 @@ function Details({ rows, account }) {
 
 export function Workspace({ config, page, live }) {
   const client = useMemo(() => browserSupabase(config), [config]);
-  const [session, setSession] = useState(config.url && config.key ? undefined : null);
+  // Kept between pages, so moving around does not blank the screen while the session is read again.
+  const [session, setSession] = useState(config.url && config.key ? lastSession : null);
   const [wallet, setWallet] = useState({ accounts: [], connections: [] });
   const [snapshot, setSnapshot] = useState(null);
   const [transactions, setTransactions] = useState(null);
@@ -211,7 +220,10 @@ export function Workspace({ config, page, live }) {
 
   useEffect(() => {
     if (!client) return;
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession));
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
+      lastSession = nextSession;
+      setSession(nextSession);
+    });
     return () => subscription.unsubscribe();
   }, [client]);
 
@@ -483,7 +495,8 @@ export function Workspace({ config, page, live }) {
     </aside>
     <div className="shell">
       <main id="main" tabIndex={-1} className={'page-' + page}>
-        <header className="page-heading" data-enter>
+        <div className="toolbar">
+        <header className="page-heading">
           <h1>{title}</h1>
           {page === 'accounts' && <button className="add-button" type="button" disabled={linkBusy} onClick={() => openLink()}>
             <Icon name="plus" /><span>{connectLabel}</span></button>}
@@ -492,6 +505,7 @@ export function Workspace({ config, page, live }) {
         </header>
         {page !== 'accounts' && snapshot && <ReportFilters month={selectedMonth} months={months} account={requestedAccount}
           accounts={accounts} onChange={changeFilters} />}
+        </div>
         {error && <div className="feedback danger" role="alert"><span>{error}</span><button className="button tinted" onClick={refresh}>Retry dashboard</button></div>}
         {linkError && <div className="feedback danger" role="alert">
           <div>
@@ -527,10 +541,10 @@ export function Workspace({ config, page, live }) {
         {snapshot && page === 'transactions' && <section className="ledger" aria-label="Activity" aria-busy={loading}>
           <form className="filters" onSubmit={(event) => { event.preventDefault(); changeFilters({ query: merchant.trim() }); }}>
             <label className="search-control"><span className="sr-only">Search transactions</span><Icon name="search" />
-              <input type="search" maxLength={160} value={merchant}
+              <input type="search" name="query" autoComplete="off" maxLength={160} value={merchant}
                 onChange={(event) => { setMerchant(event.target.value); if (!event.target.value && query) changeFilters({ query: '' }); }}
-                placeholder="Search by merchant" /></label>
-            <label className="chip"><span className="sr-only">Category</span><select value={category} onChange={(event) => changeFilters({ category: event.target.value })}>
+                placeholder="Search by merchant…" /></label>
+            <label className="chip"><span className="sr-only">Category</span><select name="category" value={category} onChange={(event) => changeFilters({ category: event.target.value })}>
               <option value="">All categories</option>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select></label>
             <button className="sr-only">Search</button>
@@ -549,7 +563,7 @@ export function Workspace({ config, page, live }) {
       <ManualForm accounts={cadAccounts} snapshot={snapshot} busy={busy} error={modalError}
         onSubmit={(body) => changeData('transactions', { method: 'POST', body }, 'Purchase saved.', body.date.slice(0, 7))} />
     </Modal>}
-    {dialog?.type === 'account' && <Modal title={detail.name} onClose={closeDialog}>
+    {dialog?.type === 'account' && <Modal title={detail.name} onClose={closeDialog} side>
       <Details account={detail} rows={[
         ['Institution', detailConnection?.institution_name || 'Local fixture'],
         ['Type', accountType(detail)], ['Account ending', accountEnding(detail)],
@@ -559,7 +573,7 @@ export function Workspace({ config, page, live }) {
         ['Balance timestamp', detail.balance_at ? new Date(detail.balance_at).toLocaleString('en-CA') : 'Unavailable'],
       ]} />
     </Modal>}
-    {dialog?.type === 'transaction' && <Modal title={detail.merchant} onClose={closeDialog}>
+    {dialog?.type === 'transaction' && <Modal title={detail.merchant} onClose={closeDialog} side>
       <Details account={detailAccount} rows={[
         ['Date', displayDate(detail.reporting_date)],
         ['Activity', activityLabels[detail.kind] || 'Purchase'],

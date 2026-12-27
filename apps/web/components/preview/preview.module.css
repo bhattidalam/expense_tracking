@@ -260,7 +260,7 @@
 .connectionStatus { margin-block: -10px; }
 .connectionStatus span { display: flex; align-items: center; gap: 6px; }
 .connectionStatus svg { color: #30d158; }
-.preview .dialog { padding: 0; border: 0; border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+.preview .dialog { overscroll-behavior: contain; padding: 0; border: 0; border-radius: var(--radius); background: var(--surface); color: var(--ink); }
 .dialog > div { padding: 21px 26px 26px; }
 .dialog::backdrop { background: rgb(0 0 0 / 60%); }
 .dialog p { margin: 12px 0; color: var(--muted); }
