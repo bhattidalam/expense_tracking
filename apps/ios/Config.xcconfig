@@ -1,0 +1,7 @@
+// Settings read by the app at launch. Public values only.
+// Run scripts/configure.sh to write Secrets.xcconfig, which git ignores.
+SUPABASE_URL =
+SUPABASE_PUBLISHABLE_KEY =
+// xcconfig treats // as a comment, so URLs are written with $() between the slashes.
+API_BASE_URL = http:/$()/127.0.0.1:4180
+#include? "Secrets.xcconfig"
