@@ -153,19 +153,45 @@ function SpendingChart({ snapshot }) {
   </section>;
 }
 
+const shortMonth = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', month: 'short' });
+const wholeMoney = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
+// Five figures and up would run into the next month, so they are shortened under the chart.
+const shortMoney = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', currencyDisplay: 'narrowSymbol', notation: 'compact', maximumFractionDigits: 1 });
+const axisMoney = (cents) => (Math.abs(cents) < 1000000 ? wholeMoney : shortMoney).format(cents / 100);
+const monthDate = (month) => new Date(month + '-01T00:00:00Z');
+
 function SpendingTrend({ trend }) {
-  if (trend.length < 2) return null;
-  const max = Math.max(1, ...trend.map(({ net }) => Math.abs(net)));
+  if (!trend.length) return null;
+  const values = trend.map(({ net }) => net);
+  const top = Math.max(0, ...values);
+  const range = top - Math.min(0, ...values) || 1;
+  // Percentages of the plot: each month sits in the middle of an equal column, and zero is always in view.
+  const x = (index) => (index + .5) / trend.length * 100;
+  const y = (net) => (top - net) / range * 100;
+  const line = trend.map(({ net }, index) => (index ? 'L' : 'M') + x(index) + ' ' + y(net)).join(' ');
+  const area = line + ' L' + x(trend.length - 1) + ' ' + y(0) + ' L' + x(0) + ' ' + y(0) + ' Z';
   return <section className="panel trend-panel rise">
-    <PanelHead title="Monthly spending trend" subtitle="Net spending across the last six months of this view" />
-    <ul className="spending-trend">
-      {trend.map(({ month, net }) => <li key={month}>
-        <span>{trendLabel.format(new Date(month + '-01T00:00:00Z'))}</span>
-        <span className="trend-track" aria-hidden="true"><span className={net < 0 ? 'trend-refund' : undefined}
-          style={{ width: Math.abs(net) / max * 100 + '%' }} /></span>
-        <strong>{money(net)}</strong>
-      </li>)}
-    </ul>
+    <PanelHead title="Monthly spending trend" subtitle="Net spending for up to six months of this view" />
+    <div className="trend-chart" aria-hidden="true">
+      <div className="trend-plot">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <line className="trend-zero" x1="0" x2="100" y1={y(0)} y2={y(0)} />
+          <path className="trend-area" d={area} style={{ d: `path("${area}")` }} />
+          <path className="trend-line" d={line} style={{ d: `path("${line}")` }} />
+        </svg>
+        {trend.map(({ month, net }, index) => <span key={month} title={trendLabel.format(monthDate(month)) + ' · ' + money(net)}
+          className={'trend-point' + (net < 0 ? ' trend-refund' : '')} style={{ left: x(index) + '%', top: y(net) + '%' }} />)}
+      </div>
+      <ul className="trend-labels" style={{ '--count': trend.length }}>
+        {trend.map(({ month, net }) => <li key={month}>
+          <span>{shortMonth.format(monthDate(month))}</span>
+          <strong>{axisMoney(net)}</strong>
+        </li>)}
+      </ul>
+    </div>
+    <details className="chart-data"><summary>View monthly amounts</summary>
+      <ul>{trend.map(({ month, net }) => <li key={month}>{trendLabel.format(monthDate(month))} · {money(net)}</li>)}</ul>
+    </details>
   </section>;
 }
 
