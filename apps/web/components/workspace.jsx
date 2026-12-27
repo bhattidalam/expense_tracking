@@ -6,13 +6,13 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { activityLabels, categories, isMonth, isUuid } from '@expense/core/reporting.mjs';
 import { Icon } from './icon.jsx';
-import { AccountsView, accountEnding, accountType, CardArt, CategoryView, displayDate, money, Overview, PanelHead, statuses, TransactionTable } from './views.jsx';
+import { AccountsView, accountEnding, accountType, CardArt, CategoryView, displayDate, EntryList, money, Overview, statuses } from './views.jsx';
 
 const pages = {
-  overview: ['Overview', 'Review your available chequing balance and monthly spending.', 'grid'],
-  transactions: ['Transactions', 'Review purchases, payments, and transfers across your accounts.', 'list'],
-  accounts: ['Accounts', 'View balances and manage your bank connections.', 'bank'],
-  categories: ['Categories', 'See where your money went during the selected month.', 'pie'],
+  overview: ['Overview', 'grid'],
+  transactions: ['Activity', 'list'],
+  accounts: ['Accounts', 'bank'],
+  categories: ['Categories', 'pie'],
 };
 const monthFormat = new Intl.DateTimeFormat('en-CA', { month: 'long', timeZone: 'UTC' });
 
@@ -21,11 +21,11 @@ function ReportFilters({ month, months, account, accounts, onChange }) {
   const years = [...new Set(months.map((value) => value.slice(0, 4)))];
   return <section className="report-filters" aria-label="Reporting filters">
     <div className="report-period">
-      <label><span id="report-month-label">Month</span><select aria-labelledby="report-month-label" value={month} onChange={(event) => onChange({ month: event.target.value })}>
+      <label className="chip"><span className="sr-only" id="report-month-label">Month</span><select aria-labelledby="report-month-label" value={month} onChange={(event) => onChange({ month: event.target.value })}>
         {months.filter((value) => value.startsWith(year + '-')).map((value) => <option key={value} value={value}>
           {monthFormat.format(new Date(value + '-01T00:00:00Z'))}</option>)}
       </select></label>
-      <label><span id="report-year-label">Year</span><select aria-labelledby="report-year-label" value={year} onChange={(event) => {
+      <label className="chip"><span className="sr-only" id="report-year-label">Year</span><select aria-labelledby="report-year-label" value={year} onChange={(event) => {
         const nextYear = event.target.value;
         const sameMonth = nextYear + month.slice(4);
         onChange({ month: months.includes(sameMonth) ? sameMonth : months.find((value) => value.startsWith(nextYear + '-')) });
@@ -33,7 +33,7 @@ function ReportFilters({ month, months, account, accounts, onChange }) {
         {years.map((value) => <option key={value} value={value}>{value}</option>)}
       </select></label>
     </div>
-    <label><span id="report-account-label">Account</span><select aria-labelledby="report-account-label" value={account}
+    <label className="chip"><span className="sr-only" id="report-account-label">Account</span><select aria-labelledby="report-account-label" value={account}
       onChange={(event) => onChange({ account: event.target.value })}>
       <option value="">All accounts</option>
       {account && !accounts.some(({ id }) => id === account) && <option value={account}>Unavailable account</option>}
@@ -103,14 +103,16 @@ function SignIn({ client, live }) {
     }
   }
   return <main className="signin" id="main">
-    <Brand />
-    <section className="panel signin-panel" data-enter>
-      <h1>Sign in</h1>
+    <span className="brand-mark large" aria-hidden="true"><i /><i /><i /></span>
+    <section data-enter>
+      <h1>Expense Tracking</h1>
       <p>{live ? 'Sign in to review your connected accounts and expenses.' : 'Connect simulated accounts and review your expenses in Plaid Sandbox.'}</p>
       {client ? <form className="transaction-form" onSubmit={signIn}>
-        <label>Email<input name="email" type="email" autoComplete="username" required /></label>
-        <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-        {state.message && <p role="alert">{state.message}</p>}
+        <div className="field-group">
+          <label><span className="sr-only">Email</span><input name="email" type="email" placeholder="Email" autoComplete="username" required /></label>
+          <label><span className="sr-only">Password</span><input name="password" type="password" placeholder="Password" autoComplete="current-password" required /></label>
+        </div>
+        {state.message && <p className="error-text" role="alert">{state.message}</p>}
         <button className="button primary" disabled={state.busy}>{state.busy ? 'Signing in…' : 'Sign in'}</button>
       </form> : <p role="status">Configure Supabase to sign in to this workspace.</p>}
       {!live && <a className="text-link" href="/demo">Explore the demo <Icon name="arrow" /></a>}
@@ -118,19 +120,20 @@ function SignIn({ client, live }) {
   </main>;
 }
 
-function Modal({ title, onClose, busy, children }) {
+function Modal({ title, onClose, busy, alert, children }) {
   const element = useRef(null);
   useEffect(() => {
     const dialog = element.current;
     dialog.showModal();
     return () => { if (dialog.open) dialog.close(); };
   }, []);
-  return <dialog ref={element} aria-labelledby="workspace-dialog-title" onCancel={(event) => {
+  return <dialog ref={element} className={alert ? 'alert' : 'sheet'} aria-labelledby="workspace-dialog-title" onCancel={(event) => {
     event.preventDefault();
     if (!busy) onClose();
   }}>
-    <div className="dialog-head"><h2 id="workspace-dialog-title">{title}</h2>
-      <button className="icon-button" aria-label="Close dialog" type="button" onClick={onClose} disabled={busy}><Icon name="close" /></button>
+    <div className="dialog-head">
+      {!alert && <button className="icon-button" aria-label="Close dialog" type="button" onClick={onClose} disabled={busy}><Icon name="close" /></button>}
+      <h2 id="workspace-dialog-title">{title}</h2>
     </div>
     {children}
   </dialog>;
@@ -153,24 +156,26 @@ function ManualForm({ accounts, snapshot, onSubmit, busy, error }) {
   const end = new Date(Date.UTC(Number(snapshot.month.slice(0, 4)), Number(snapshot.month.slice(5)), 0)).toISOString().slice(0, 10);
   const latest = snapshot.today < end ? snapshot.today : end;
   return <form className="transaction-form" onSubmit={save}>
-    <label>Merchant<input name="merchant" maxLength={80} required /></label>
-    <div className="form-pair">
+    <div className="field-group">
+      <label>Merchant<input name="merchant" maxLength={80} required /></label>
       <label>Amount (CAD)<input name="amount" type="number" inputMode="decimal" min="0.01" max="999999.99" step="0.01" required /></label>
       <label>Date<input name="date" type="date" defaultValue={latest} max={snapshot.today} required /></label>
     </div>
-    <label>Category<select name="category" required>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
-    <label>Account<select name="account" value={accountId} onChange={(event) => setAccountId(event.target.value)} required>
-      {accounts.map((item) => <option key={item.id} value={item.id}>{item.name} · {accountEnding(item)}</option>)}
-    </select></label>
-    {account && <div className="form-card"><CardArt account={account} /></div>}
-    {error && <p role="alert">{error}</p>}
-    <button className="button primary" disabled={busy || !account}>{busy ? 'Saving…' : 'Save transaction'}</button>
+    <div className="field-group">
+      <label>Category<select name="category" required>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></label>
+      <label>Account<select name="account" value={accountId} onChange={(event) => setAccountId(event.target.value)} required>
+        {accounts.map((item) => <option key={item.id} value={item.id}>{item.name} · {accountEnding(item)}</option>)}
+      </select></label>
+    </div>
+    {account && <CardArt account={account} />}
+    {error && <p className="error-text" role="alert">{error}</p>}
+    <button className="button primary block" disabled={busy || !account}>{busy ? 'Saving…' : 'Save transaction'}</button>
   </form>;
 }
 
 function Details({ rows, account }) {
   return <>
-    {account && <div className="detail-card"><CardArt account={account} /></div>}
+    {account && <CardArt account={account} />}
     <dl className="details">{rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
   </>;
 }
@@ -441,7 +446,7 @@ export function Workspace({ config, page, live }) {
   if (session === undefined) return <main className="signin"><Brand /><p role="status">Loading your workspace…</p></main>;
   if (!session) return <SignIn client={client} live={live} />;
 
-  const [title, description] = pages[page];
+  const [title] = pages[page];
   const { accounts, connections } = wallet;
   const cadAccounts = accounts.filter(({ currency }) => currency === 'CAD');
   const selectedMonth = requestedMonth || snapshot?.month;
@@ -455,36 +460,40 @@ export function Workspace({ config, page, live }) {
   const detailAccount = dialog?.type === 'transaction' ? accounts.find(({ id }) => id === detail.account_id) : detail;
   const detailConnection = detailAccount && connections.find(({ id }) => id === detailAccount.connection_id);
 
+  const signOut = async () => {
+    const result = await client.auth.signOut({ scope: 'local' });
+    if (result.error) setError('Could not sign out. Try again.');
+  };
+  const connectLabel = linkBusy ? 'Opening Plaid…' : 'Connect account';
+  const environment = live ? 'Plaid Production' : 'Plaid Sandbox';
+  const environmentNote = live ? 'Bank connections · CAD' : 'Simulated accounts · CAD';
+  const noAccounts = reportReady && !accounts.length;
+
   return <>
     <a className="skip" href="#main">Skip to content</a>
     <aside className="sidebar">
       <Brand />
-      <nav aria-label="Main navigation">{Object.entries(pages).map(([key, [label, , icon]]) => <Link key={key}
+      <nav aria-label="Main navigation">{Object.entries(pages).map(([key, [label, icon]]) => <Link key={key}
         href={'/' + key + (reportQuery.size ? '?' + reportQuery : '')}
         aria-current={key === page ? 'page' : undefined}><Icon name={icon} /><span>{label}</span></Link>)}</nav>
-      <div className="sidebar-footer"><div className="demo-icon"><Icon name="shield" /></div>
-        <div><strong>{live ? 'Plaid Production' : 'Plaid Sandbox'}</strong><small>{live ? 'Bank connections · CAD' : 'Simulated accounts · CAD'}</small></div>
+      <div className="sidebar-footer">
+        <div><strong>{environment}</strong><small>{environmentNote}</small></div>
+        <button className="button gray" type="button" onClick={signOut}>Sign out</button>
       </div>
     </aside>
     <div className="shell">
-      <header className="topbar">
-        <div className="breadcrumb"><span>Workspace</span><span aria-hidden="true">/</span><strong>{title}</strong></div>
-        <div className="topbar-actions">
-          <button className="button secondary" type="button" onClick={async () => {
-            const result = await client.auth.signOut({ scope: 'local' });
-            if (result.error) setError('Could not sign out. Try again.');
-          }}>Sign out</button>
-          <button className="button primary" type="button" disabled={linkBusy} onClick={() => openLink()}><Icon name="plus" />{linkBusy ? 'Opening Plaid…' : 'Connect account'}</button>
-        </div>
-      </header>
-      <main id="main" tabIndex={-1}>
+      <main id="main" tabIndex={-1} className={'page-' + page}>
         <header className="page-heading" data-enter>
-          <div><h1>{title}</h1><p>{description}</p></div>
+          <h1>{title}</h1>
+          {page === 'accounts' && <button className="add-button" type="button" disabled={linkBusy} onClick={() => openLink()}>
+            <Icon name="plus" /><span>{connectLabel}</span></button>}
+          {['overview', 'transactions'].includes(page) && snapshot && !!cadAccounts.length && <button className="add-button" type="button"
+            onClick={() => openDialog({ type: 'manual' })}><Icon name="plus" /><span>Add transaction</span></button>}
         </header>
         {page !== 'accounts' && snapshot && <ReportFilters month={selectedMonth} months={months} account={requestedAccount}
           accounts={accounts} onChange={changeFilters} />}
-        {error && <div className="feedback" role="alert"><span>{error}</span><button className="button secondary" onClick={refresh}>Retry dashboard</button></div>}
-        {linkError && <div className="feedback" role="alert">
+        {error && <div className="feedback danger" role="alert"><span>{error}</span><button className="button tinted" onClick={refresh}>Retry dashboard</button></div>}
+        {linkError && <div className="feedback danger" role="alert">
           <div>
             <strong>Plaid couldn’t connect this account.</strong>
             {(linkError.code || linkError.session || linkError.request) && <dl className="details">
@@ -494,33 +503,45 @@ export function Workspace({ config, page, live }) {
             </dl>}
           </div>
         </div>}
-        {importing && <div className="feedback" role="status">Importing transactions. Accounts may appear before their history is ready.</div>}
-        {needsAttention && page !== 'accounts' && <div className="feedback" role="status">
+        {importing && <div className="feedback info" role="status">Importing transactions. Accounts may appear before their history is ready.</div>}
+        {needsAttention && page !== 'accounts' && <div className="feedback warning" role="status">
           Some connections could not sync. <Link className="text-link" href="/accounts">Review accounts <Icon name="arrow" /></Link>
         </div>}
-        {loading && (!snapshot || (!reportReady && ['overview', 'categories'].includes(page))) &&
-          <p role="status" className="empty">Loading your workspace…</p>}
-        {reportReady && page === 'overview' && <Overview snapshot={snapshot} {...wallet} onDetails={openDialog} />}
+        {loading && (!snapshot || (!reportReady && ['overview', 'categories'].includes(page))) && <div className="loading" role="status">
+          <span className="skeleton" /><span className="skeleton" /><span className="skeleton" />Loading your workspace…
+        </div>}
+        {noAccounts && page === 'overview' && <section className="panel welcome">
+          <span className="row-icon tinted"><Icon name="bank" /></span>
+          <h2>No accounts yet</h2>
+          <p>Connect a bank to see your balances and spending here.</p>
+          <button className="button primary" type="button" disabled={linkBusy} onClick={() => openLink()}>{connectLabel}</button>
+        </section>}
+        {reportReady && page === 'overview' && (!!accounts.length || !!snapshot.recent.length) &&
+          <Overview snapshot={snapshot} {...wallet} onDetails={openDialog} />}
         {snapshot && page === 'accounts' && <AccountsView {...wallet} onDetails={openDialog} onReconnect={openLink} onSync={syncNow} syncing={requestedSync?.id} />}
+        {page === 'accounts' && <div className="account-footer">
+          <button className="panel sign-out" type="button" onClick={signOut}>Sign out</button>
+          <p className="footnote">{environment} · {environmentNote}</p>
+        </div>}
         {reportReady && page === 'categories' && <CategoryView snapshot={snapshot} />}
-        {snapshot && page === 'transactions' && <section className="panel table-panel ledger-panel" aria-busy={loading}>
-          <PanelHead title="Activity" subtitle="Card payments and transfers are excluded from spending."><button className="button secondary" type="button" disabled={!cadAccounts.length}
-            onClick={() => openDialog({ type: 'manual' })}><Icon name="plus" /> Add transaction</button></PanelHead>
-          {!cadAccounts.length && <p className="empty">Connect a CAD account to record a purchase.</p>}
+        {snapshot && page === 'transactions' && <section className="ledger" aria-label="Activity" aria-busy={loading}>
           <form className="filters" onSubmit={(event) => { event.preventDefault(); changeFilters({ query: merchant.trim() }); }}>
-            <label>Search transactions<span className="search-control"><Icon name="search" /><input type="search" maxLength={160}
-              value={merchant} onChange={(event) => { setMerchant(event.target.value); if (!event.target.value && query) changeFilters({ query: '' }); }}
-              placeholder="Search by merchant…" /></span></label>
-            <label>Category<select value={category} onChange={(event) => changeFilters({ category: event.target.value })}>
+            <label className="search-control"><span className="sr-only">Search transactions</span><Icon name="search" />
+              <input type="search" maxLength={160} value={merchant}
+                onChange={(event) => { setMerchant(event.target.value); if (!event.target.value && query) changeFilters({ query: '' }); }}
+                placeholder="Search by merchant" /></label>
+            <label className="chip"><span className="sr-only">Category</span><select value={category} onChange={(event) => changeFilters({ category: event.target.value })}>
               <option value="">All categories</option>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select></label>
-            <button className="button secondary">Search</button>
-            {(query || category) && <button className="button secondary" type="button"
+            <button className="sr-only">Search</button>
+            {(query || category) && <button className="button gray" type="button"
               onClick={() => changeFilters({ query: '', category: '' })}>Clear search and category</button>}
           </form>
+          {!cadAccounts.length && <p className="footnote">Connect a CAD account to record a purchase.</p>}
           {loading && !visibleTransactions ? <p role="status" className="empty">Loading transactions…</p> :
-            <TransactionTable records={visibleTransactions?.transactions || []} accounts={accounts} onDetails={openDialog} />}
-          {visibleTransactions?.nextCursor && <button type="button" className="button secondary load-more" disabled={busy || loading} onClick={loadMore}>Load more</button>}
+            <EntryList grouped records={visibleTransactions?.transactions || []} accounts={accounts} onDetails={openDialog} />}
+          {visibleTransactions?.nextCursor && <button type="button" className="button tinted block" disabled={busy || loading} onClick={loadMore}>Load more</button>}
+          <p className="footnote">Card payments and transfers are excluded from spending.</p>
         </section>}
       </main>
     </div>
@@ -550,12 +571,12 @@ export function Workspace({ config, page, live }) {
         ...(detail.possibleDuplicate ? [['Review', 'A similar imported transaction may already be present.']] : []),
       ]} />
     </Modal>}
-    {dialog?.type === 'disconnect' && <Modal title={'Disconnect ' + detail.institution_name + '?'} onClose={closeDialog} busy={busy}>
+    {dialog?.type === 'disconnect' && <Modal title={'Disconnect ' + detail.institution_name + '?'} onClose={closeDialog} busy={busy} alert>
       <p>This removes the connection, its accounts, and imported transactions. Manual purchases stay in your history.</p>
-      {modalError && <p role="alert">{modalError}</p>}
-      <button className="button secondary" type="button" disabled={busy} onClick={closeDialog}>Cancel</button>{' '}
-      <button className="button primary" type="button" disabled={busy}
+      {modalError && <p className="error-text" role="alert">{modalError}</p>}
+      <button className="button gray block danger-text" type="button" disabled={busy}
         onClick={() => changeData('connections/' + detail.id, { method: 'DELETE' }, 'Institution disconnected.')}>{busy ? 'Disconnecting…' : 'Disconnect institution'}</button>
+      <button className="button gray block" type="button" disabled={busy} onClick={closeDialog}>Cancel</button>
     </Modal>}
     <div className={'notice' + (notice ? ' visible' : '')} role="status" aria-atomic="true">{notice}</div>
   </>;

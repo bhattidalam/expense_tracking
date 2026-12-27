@@ -101,14 +101,14 @@ export function SpendingTrend({ reports, month }) {
         viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#278eff" stopOpacity=".27" />
-            <stop offset="100%" stopColor="#278eff" stopOpacity=".015" />
+            <stop offset="0%" stopColor="#0091ff" stopOpacity=".27" />
+            <stop offset="100%" stopColor="#0091ff" stopOpacity=".015" />
           </linearGradient>
         </defs>
         {last > 0 && <path d={path + ' L600 200 H0 Z'} fill={'url(#' + id + ')'} />}
-        <path d={linePath(previous.points, y, current.points.length)} stroke="#a9b6c6" strokeWidth="2" strokeDasharray="5 6"
+        <path d={linePath(previous.points, y, current.points.length)} stroke="#636366" strokeWidth="2" strokeDasharray="5 6"
           strokeLinecap="round" fill="none" vectorEffect="non-scaling-stroke" />
-        <path d={path} stroke="#007aff" strokeWidth="3" fill="none" vectorEffect="non-scaling-stroke" />
+        <path d={path} stroke="#0091ff" strokeWidth="3" fill="none" vectorEffect="non-scaling-stroke" />
       </motion.svg>
       {current.points.map(({ label }, i) => {
         if (span === 1 && i !== last && (i % Math.ceil((last + 1) / 6) || last - i < 3)) return null;
