@@ -9,13 +9,17 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env node_modules/next/dist/bin/next dev apps/web --hostname 127.0.0.1 --port 4173",
     "build": "node --env-file-if-exists=.env node_modules/next/dist/bin/next build apps/web",
-    "start": "node --env-file-if-exists=.env node_modules/next/dist/bin/next start apps/web --hostname 127.0.0.1 --port 4173",
+    "start": "node --env-file-if-exists=.env apps/web/server.mjs",
     "worker": "node --env-file-if-exists=.env --env-file-if-exists=.env.worker apps/sync/worker.mjs",
     "test": "node --test packages/core/test/*.test.mjs",
-    "start:live": "PLAID_ENV=production SYNC_SERVICE_PORT=4184 node --env-file=.env.plaid-live node_modules/next/dist/bin/next start apps/web --hostname 127.0.0.1 --port 4180",
-    "worker:live": "PLAID_ENV=production SYNC_SERVICE_PORT=4184 node --env-file=.env.plaid-live --env-file=.env.plaid-live.worker apps/sync/worker.mjs"
+    "start:live": "PLAID_ENV=production SYNC_SERVICE_PORT=4184 PORT=4180 node --env-file=.env.plaid-live apps/web/server.mjs",
+    "worker:live": "PLAID_ENV=production SYNC_SERVICE_PORT=4184 node --env-file=.env.plaid-live --env-file=.env.plaid-live.worker apps/sync/worker.mjs",
+    "deploy:sync": "wrangler deploy -c apps/sync/wrangler.jsonc --env=\"\"",
+    "deploy:web": "npm run build && wrangler deploy -c apps/web/wrangler.jsonc --env=\"\"",
+    "deploy:sandbox": "npm run build && wrangler deploy -c apps/sync/wrangler.jsonc --env sandbox && wrangler deploy -c apps/web/wrangler.jsonc --env sandbox"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.28"
+    "@astryxdesign/cli": "0.7.28",
+    "wrangler": "^4.177.0"
   }
 }
