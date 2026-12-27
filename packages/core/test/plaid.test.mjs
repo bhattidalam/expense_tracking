@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import test from 'node:test';
-import { acceptsPublicToken, initialLink, PlaidError } from '../lib/plaid/client.mjs';
-import { normalizeTransaction, pullSync } from '../lib/plaid/sync.mjs';
-import { verifiedWebhook } from '../lib/plaid/verify-webhook.mjs';
+import { acceptsPublicToken, initialLink, PlaidError } from '../src/plaid/client.mjs';
+import { normalizeTransaction, pullSync } from '../src/plaid/sync.mjs';
+import { verifiedWebhook } from '../src/plaid/verify-webhook.mjs';
 
 function fixtureEnvironment(context, values) {
   const original = Object.fromEntries(Object.keys(values).map((name) => [name, process.env[name]]));

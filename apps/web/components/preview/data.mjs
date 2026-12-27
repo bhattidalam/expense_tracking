@@ -1,4 +1,4 @@
-import { categories, monthOffset, summarize } from '../../lib/reporting.mjs';
+import { categories, monthOffset, summarize } from '@expense/core/reporting.mjs';
 
 export const accounts = [
   { id: 'rbc', institution: 'RBC', name: 'RBC Chequing', type: 'Chequing', mask: '4821', art: '0%' },

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { monthOffset } from '../../lib/reporting.mjs';
+import { monthOffset } from '@expense/core/reporting.mjs';
 import { displayDate, money } from '../views.jsx';
 import { monthName, spendingCategories } from './data.mjs';
 import s from './preview.module.css';

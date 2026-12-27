@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { activityLabels, categories, isMonth, isUuid } from '../lib/reporting.mjs';
+import { activityLabels, categories, isMonth, isUuid } from '@expense/core/reporting.mjs';
 import { Icon } from './icon.jsx';
 import { AccountsView, accountEnding, accountType, CardArt, CategoryView, displayDate, money, Overview, PanelHead, statuses, TransactionTable } from './views.jsx';
 

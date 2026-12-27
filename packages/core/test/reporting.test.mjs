@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { reportingActivity, summarize } from '../lib/reporting.mjs';
+import { reportingActivity, summarize } from '../src/reporting.mjs';
 
 const credit = { type: 'credit' };
 const chequing = { type: 'depository' };

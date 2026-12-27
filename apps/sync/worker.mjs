@@ -1,10 +1,10 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { RequestError, errorReply, jsonBody, reply } from './lib/http.mjs';
-import { acceptsPublicToken, plaid, linkFields, PlaidError } from './lib/plaid/client.mjs';
-import { decryptToken, encryptToken, pullSync } from './lib/plaid/sync.mjs';
-import { supabase } from './lib/supabase/client.mjs';
+import { RequestError, errorReply, jsonBody, reply } from '@expense/core/http.mjs';
+import { acceptsPublicToken, plaid, linkFields, PlaidError } from '@expense/core/plaid/client.mjs';
+import { decryptToken, encryptToken, pullSync } from '@expense/core/plaid/sync.mjs';
+import { supabase } from '@expense/core/supabase/client.mjs';
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SYNC_SERVICE_KEY, PLAID_TOKEN_KEY } = process.env;
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !SYNC_SERVICE_KEY || SYNC_SERVICE_KEY.length < 32 ||

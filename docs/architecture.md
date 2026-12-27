@@ -1,5 +1,7 @@
 # Architecture
 
+Repository layout: `apps/web` (Next.js pages and API), `apps/sync` (bank sync worker), `apps/ios` (iPhone app), `packages/core` (shared code), `supabase` (migrations and tests). Paths under `src/` in the notes below describe the earlier layout.
+
 ## Frontend now
 
 `src/web/public/index.html` owns the layout. `src/web/public/src/styles.css` defines the responsive design system. `src/web/public/src/app.js` handles page navigation, the chart, filters and demo dialogs. `src/web/public/src/data.js` supplies the model and fixtures. All amounts use integer cents. Demo connections and manually entered transactions live in browser memory and reset on reload.

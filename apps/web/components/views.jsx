@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { activityLabels, categories } from '../lib/reporting.mjs';
+import { activityLabels, categories } from '@expense/core/reporting.mjs';
 import { Icon } from './icon.jsx';
 
 const dateLabel = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', month: 'short', day: 'numeric' });
