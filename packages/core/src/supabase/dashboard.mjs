@@ -1,5 +1,5 @@
 import { RequestError } from '../http.mjs';
-import { balances, calendarDate, categories, creditBalance, isDate, isMonth, isUuid, monthOffset, reportingActivity, summarize } from '../reporting.mjs';
+import { balances, calendarDate, categories, creditBalance, isDate, isMonth, isUuid, monthOffset, monthReport, reportingActivity } from '../reporting.mjs';
 
 const transactionFields = 'id,account_id,reporting_date,amount_minor,currency,merchant,category,pending,kind,source';
 const accountFields = 'id,connection_id,name,mask,type,subtype,currency,available_balance_minor,current_balance_minor,balance_at';
@@ -171,7 +171,6 @@ export async function overview(db, search) {
   const month = getMonth(search, today.slice(0, 7));
   const account = getAccount(search);
   const showTrend = search.get('trend') === '1';
-  const previousMonth = monthOffset(month, -1);
   const [rows, wallet, months] = await Promise.all([
     reportRows(db, monthOffset(month, showTrend ? -5 : -1), month, account),
     listAccounts(db),
@@ -179,22 +178,9 @@ export async function overview(db, search) {
   ]);
   const classified = classifyRows(rows, wallet.accounts).filter(({ kind }) => kind === 'purchase' || kind === 'refund');
   const expenses = await matchRefunds(db, classified);
-  const byMonth = new Map();
-  for (const entry of expenses) {
-    const key = entry.reporting_date.slice(0, 7);
-    if (!byMonth.has(key)) byMonth.set(key, []);
-    byMonth.get(key).push(entry);
-  }
-  const current = byMonth.get(month) || [];
-  const prior = byMonth.get(previousMonth) || [];
-  const earliest = months.at(-1);
-  const trend = showTrend ? Array.from({ length: 6 }, (_, index) => monthOffset(month, index - 5))
-    .filter((key) => key >= earliest)
-    .map((key) => ({ month: key, net: summarize(byMonth.get(key) || []).net })) : [];
   return {
-    month, today, months, account, wallet, ...summarize(current), available: balances(wallet.accounts),
-    cardBalance: creditBalance(wallet.accounts), priorNet: prior.length ? summarize(prior).net : null,
-    recent: current.slice(0, 5), trend,
+    month, today, months, account, wallet, available: balances(wallet.accounts),
+    cardBalance: creditBalance(wallet.accounts), ...monthReport(expenses, month, months.at(-1), showTrend),
   };
 }
 
