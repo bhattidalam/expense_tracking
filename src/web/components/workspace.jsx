@@ -113,7 +113,7 @@ function SignIn({ client, live }) {
         {state.message && <p role="alert">{state.message}</p>}
         <button className="button primary" disabled={state.busy}>{state.busy ? 'Signing in…' : 'Sign in'}</button>
       </form> : <p role="status">Configure Supabase to sign in to this workspace.</p>}
-      {!live && <a className="text-link" href="/index.html">Explore the demo <Icon name="arrow" /></a>}
+      {!live && <a className="text-link" href="/demo">Explore the demo <Icon name="arrow" /></a>}
     </section>
   </main>;
 }
