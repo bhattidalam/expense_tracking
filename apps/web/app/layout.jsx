@@ -1,4 +1,4 @@
-import '../public/src/styles.css';
+import './prototype.css';
 import './workspace.css';
 
 export const metadata = {

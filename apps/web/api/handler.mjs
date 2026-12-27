@@ -1,12 +1,9 @@
 import { errorReply, jsonBody, reply, RequestError } from '@expense/core/http.mjs';
 import { acceptsPublicToken, initialLink, plaidEnvironment, PlaidError } from '@expense/core/plaid/client.mjs';
-import { syncService } from '@expense/core/plaid/service.mjs';
 import { verifiedWebhook } from '@expense/core/plaid/verify-webhook.mjs';
 import { isUuid } from '@expense/core/reporting.mjs';
 import { publicConfig, supabase } from '@expense/core/supabase/client.mjs';
 import { listAccounts, listTransactions, manualPurchase, overview } from '@expense/core/supabase/dashboard.mjs';
-
-export const runtime = 'nodejs';
 
 async function authenticate(request) {
   const match = request.headers.get('authorization')?.match(/^Bearer ([^\s]+)$/i);
@@ -19,10 +16,15 @@ async function authenticate(request) {
   return { owner: data.user.id, db: supabase(url, key, token) };
 }
 
-async function route(request, { params }) {
+// Plain Request/Response so the same routes run in the Cloudflare Worker, the local server and next dev.
+export async function handleApi(request, { syncService }) {
   try {
-    const path = (await params).path?.join('/') || '';
+    const path = new URL(request.url).pathname.replace(/^\/api\/?/, '').replace(/\/$/, '');
     const method = request.method;
+    // Browser-safe settings for the static pages.
+    if (method === 'GET' && path === 'config') {
+      return reply({ ...publicConfig(), live: process.env.PLAID_ENV === 'production' });
+    }
     if (method === 'POST' && path === 'webhooks/plaid') {
       const body = await verifiedWebhook(request);
       if (body?.environment && body.environment !== plaidEnvironment()) return reply({ received: true });
@@ -65,5 +67,3 @@ async function route(request, { params }) {
     return errorReply(error);
   }
 }
-
-export { route as GET, route as POST, route as DELETE };

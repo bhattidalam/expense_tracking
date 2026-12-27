@@ -1,0 +1,32 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "expense-web",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Static files are served free; only API calls run the Worker.
+    "run_worker_first": ["/api/*"]
+  },
+  "services": [{ "binding": "SYNC", "service": "expense-sync" }],
+  "vars": { "PLAID_ENV": "production" },
+  // Optional settings added in the dashboard (PLAID_WEBHOOK_URL, PLAID_REDIRECT_URI) survive deploys.
+  "keep_vars": true,
+  "secrets": {
+    "required": ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "PLAID_CLIENT_ID", "PLAID_SECRET"]
+  },
+  "observability": { "enabled": true },
+  // Plaid Sandbox, against its own Supabase project. Vars, bindings and secrets are not inherited.
+  "env": {
+    "sandbox": {
+      "vars": { "PLAID_ENV": "sandbox" },
+      "services": [{ "binding": "SYNC", "service": "expense-sync-sandbox" }],
+      "secrets": {
+        "required": ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "PLAID_CLIENT_ID", "PLAID_SECRET"]
+      }
+    }
+  }
+}

@@ -41,7 +41,7 @@ npm run dev
 
 Open [the local workspace](http://127.0.0.1:4173/overview) and sign in as `expense-demo@example.test` with `local-expense-test`. The seed also provides `expense-second@example.test` with the same local-only password and a separate workspace. Supabase applies migrations and loads fictional data on initial startup. An existing local database can apply new migrations with `supabase migration up --local`. Reset only a disposable local database if you need to reload the seed.
 
-Choose **Connect account** to open Plaid Link. Search for **Tartan-Dominion Bank of Canada** and use the test credentials `user_good` and `pass_good` when prompted. Initial history can take a short time to arrive. Account balances, imported transactions, and manual purchases persist across reloads. The original [interactive prototype](http://127.0.0.1:4173/index.html) remains available for exploring fictional data without signing in. [Plaid Sandbox test credentials](https://plaid.com/docs/sandbox/test-credentials/)
+Choose **Connect account** to open Plaid Link. Search for **Tartan-Dominion Bank of Canada** and use the test credentials `user_good` and `pass_good` when prompted. Initial history can take a short time to arrive. Account balances, imported transactions, and manual purchases persist across reloads. [Plaid Sandbox test credentials](https://plaid.com/docs/sandbox/test-credentials/)
 
 For webhook testing, set `PLAID_WEBHOOK_URL` in `.env` to a public HTTPS URL that forwards to `/api/webhooks/plaid`, restart the app and worker, and then create a new Sandbox connection. For OAuth test institutions, register the app's redirect URL in the Plaid Dashboard and set `PLAID_REDIRECT_URI` to that URL before opening Link. [Plaid webhook documentation](https://plaid.com/docs/api/webhooks/webhook-verification/)
 
@@ -85,4 +85,4 @@ supabase test db
 
 The Next.js dashboard and same-origin routes live in `apps/web/app/`. The local worker in `apps/sync/worker.mjs` reads the durable sync queue and holds the Supabase service role key. Shared bank, reporting and database code lives in `packages/core/`. The iPhone app belongs in `apps/ios/`. Migrations, local fixtures, and row-level security tests live in `supabase/`.
 
-[Architecture and phases](docs/architecture.md) · [Plaid integration plan](docs/plaid.md) · [Product plan](docs/product.md) · [Dashboard design](docs/design.md)
+[Deploying](docs/deploy.md) · [Architecture and phases](docs/architecture.md) · [Plaid integration plan](docs/plaid.md) · [Product plan](docs/product.md) · [Dashboard design](docs/design.md)

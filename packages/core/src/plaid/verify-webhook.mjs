@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, timingSafeEqual, verify } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { plaid } from './client.mjs';
 import { RequestError } from '../http.mjs';
 
@@ -35,9 +35,12 @@ export async function verifiedWebhook(request, getKey = verificationKey) {
   const key = await getKey(header.kid);
   if (key.alg !== 'ES256' || key.crv !== 'P-256' || key.kty !== 'EC' ||
       key.kid !== header.kid || (key.expired_at != null && key.expired_at <= now)) throw invalid();
-  const publicKey = createPublicKey({ key, format: 'jwk' });
-  if (!verify('sha256', Buffer.from(parts.slice(0, 2).join('.')),
-    { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(parts[2], 'base64url'))) throw invalid();
+  // WebCrypto behaves the same in Node and Cloudflare Workers; ES256 signatures are already in its format.
+  const curve = { name: 'ECDSA', namedCurve: 'P-256' };
+  const { kty, crv, x, y } = key;
+  const publicKey = await crypto.subtle.importKey('jwk', { kty, crv, x, y }, curve, false, ['verify']);
+  if (!await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey,
+    Buffer.from(parts[2], 'base64url'), Buffer.from(parts.slice(0, 2).join('.')))) throw invalid();
 
   try {
     return JSON.parse(payload.toString('utf8'));
