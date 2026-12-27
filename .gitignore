@@ -1,5 +1,7 @@
 .taste-skill/
-.agents/skills/
+.agents/skills
+.claude/skills/
+.claude/settings.local.json
 .DS_Store
 .env
 .env.*
