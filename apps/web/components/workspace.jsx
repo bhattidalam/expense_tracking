@@ -463,11 +463,17 @@ export function Workspace({ config, page, live }) {
   const cadAccounts = accounts.filter(({ currency }) => currency === 'CAD');
   const selectedMonth = requestedMonth || snapshot?.month;
   const reportReady = snapshot && snapshot.month === selectedMonth && (snapshot.account || '') === requestedAccount;
+  // While new filters load, the last figures stay on screen. A failed load hides them, so old
+  // numbers never sit under a newly selected month or account.
+  const report = reportReady || !error ? snapshot : null;
+  const reportStale = !!report && !reportReady;
   const months = snapshot ? [...new Set([selectedMonth, ...snapshot.months])].sort().reverse() : [];
   const reportQuery = new URLSearchParams();
   if (requestedMonth) reportQuery.set('month', requestedMonth);
   if (requestedAccount) reportQuery.set('account', requestedAccount);
-  const visibleTransactions = transactions?.key === ledgerKey ? transactions : null;
+  const visibleTransactions = transactions?.key === ledgerKey || !error ? transactions : null;
+  const ledgerStale = !!visibleTransactions && visibleTransactions.key !== ledgerKey;
+  const updating = !error && (page === 'transactions' ? ledgerStale : reportStale && ['overview', 'categories'].includes(page));
   const detail = dialog?.data;
   const detailAccount = dialog?.type === 'transaction' ? accounts.find(({ id }) => id === detail.account_id) : detail;
   const detailConnection = detailAccount && connections.find(({ id }) => id === detailAccount.connection_id);
@@ -479,7 +485,7 @@ export function Workspace({ config, page, live }) {
   const connectLabel = linkBusy ? 'Opening Plaid…' : 'Connect account';
   const environment = live ? 'Plaid Production' : 'Plaid Sandbox';
   const environmentNote = live ? 'Bank connections · CAD' : 'Simulated accounts · CAD';
-  const noAccounts = reportReady && !accounts.length;
+  const noAccounts = !!report && !accounts.length;
 
   return <>
     <a className="skip" href="#main">Skip to content</a>
@@ -521,7 +527,8 @@ export function Workspace({ config, page, live }) {
         {needsAttention && page !== 'accounts' && <div className="feedback warning" role="status">
           Some connections could not sync. <Link className="text-link" href="/accounts">Review accounts <Icon name="arrow" /></Link>
         </div>}
-        {loading && (!snapshot || (!reportReady && ['overview', 'categories'].includes(page))) && <div className="loading" role="status">
+        <p className="sr-only" role="status">{updating ? 'Updating…' : ''}</p>
+        {loading && !snapshot && <div className="loading" role="status">
           <span className="skeleton" /><span className="skeleton" /><span className="skeleton" />Loading your workspace…
         </div>}
         {noAccounts && page === 'overview' && <section className="panel welcome">
@@ -530,15 +537,15 @@ export function Workspace({ config, page, live }) {
           <p>Connect a bank to see your balances and spending here.</p>
           <button className="button primary" type="button" disabled={linkBusy} onClick={() => openLink()}>{connectLabel}</button>
         </section>}
-        {reportReady && page === 'overview' && (!!accounts.length || !!snapshot.recent.length) &&
-          <Overview snapshot={snapshot} {...wallet} onDetails={openDialog} />}
+        {report && page === 'overview' && (!!accounts.length || !!report.recent.length) &&
+          <div className="report" aria-busy={reportStale}><Overview snapshot={report} {...wallet} onDetails={openDialog} /></div>}
         {snapshot && page === 'accounts' && <AccountsView {...wallet} onDetails={openDialog} onReconnect={openLink} onSync={syncNow} syncing={requestedSync?.id} />}
         {page === 'accounts' && <div className="account-footer">
           <button className="panel sign-out" type="button" onClick={signOut}>Sign out</button>
           <p className="footnote">{environment} · {environmentNote}</p>
         </div>}
-        {reportReady && page === 'categories' && <CategoryView snapshot={snapshot} />}
-        {snapshot && page === 'transactions' && <section className="ledger" aria-label="Activity" aria-busy={loading}>
+        {report && page === 'categories' && <div className="report" aria-busy={reportStale}><CategoryView snapshot={report} /></div>}
+        {snapshot && page === 'transactions' && <section className="ledger" aria-label="Activity">
           <form className="filters" onSubmit={(event) => { event.preventDefault(); changeFilters({ query: merchant.trim() }); }}>
             <label className="search-control"><span className="sr-only">Search transactions</span><Icon name="search" />
               <input type="search" name="query" autoComplete="off" maxLength={160} value={merchant}
@@ -552,9 +559,11 @@ export function Workspace({ config, page, live }) {
               onClick={() => changeFilters({ query: '', category: '' })}>Clear search and category</button>}
           </form>
           {!cadAccounts.length && <p className="footnote">Connect a CAD account to record a purchase.</p>}
-          {loading && !visibleTransactions ? <p role="status" className="empty">Loading transactions…</p> :
-            <EntryList grouped records={visibleTransactions?.transactions || []} accounts={accounts} onDetails={openDialog} />}
-          {visibleTransactions?.nextCursor && <button type="button" className="button tinted block" disabled={busy || loading} onClick={loadMore}>Load more</button>}
+          <div className="report" aria-busy={ledgerStale}>
+            {!visibleTransactions ? loading && <p role="status" className="empty">Loading transactions…</p> :
+              <EntryList grouped records={visibleTransactions.transactions} accounts={accounts} onDetails={openDialog} />}
+          </div>
+          {visibleTransactions?.nextCursor && <button type="button" className="button tinted block" disabled={busy || loading || ledgerStale} onClick={loadMore}>Load more</button>}
           <p className="footnote">Card payments and transfers are excluded from spending.</p>
         </section>}
       </main>
