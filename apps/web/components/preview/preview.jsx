@@ -60,12 +60,7 @@ function Header({ page, navigate, latest }) {
 }
 
 function Balance({ report, hidden, toggle }) {
-  const { scrollY } = useScroll();
-  const scale = useTransform(scrollY, [0, 440], [1, 1.17]);
-  const y = useTransform(scrollY, [0, 440], ['0%', '7%']);
-  const reduced = useReducedMotion();
   return <section className={s.hero} aria-label="Balance overview">
-    <motion.img src="/preview/rockies.webp" alt="" fetchPriority="high" style={reduced ? {} : { scale, y }} />
     <div>
       <div className={s.balanceLabel}>
         <h2>Chequing balance · CAD</h2>
@@ -89,7 +84,7 @@ function Balance({ report, hidden, toggle }) {
 }
 
 function CardArt({ account, large }) {
-  return <span className={large ? s.fullCard : s.miniCard} aria-hidden="true" style={{ backgroundPosition: 'center ' + account.art }}>
+  return <span className={(large ? s.fullCard : s.miniCard) + ' ' + (account.type === 'Credit card' ? s.cobalt : s.graphite)} aria-hidden="true">
     {large && <><strong>{account.institution}</strong><span>•••• &nbsp; {account.mask}</span></>}
   </span>;
 }
@@ -170,7 +165,7 @@ export function Preview({ today }) {
             <CategoryChart report={report} onChoose={category => navigate('transactions', { category })} />
             <ActivityList title="Recent transactions" rows={report.rows.slice(0, 5)} onViewAll={() => navigate('transactions')} />
           </div>}
-          {page === 'transactions' && <Theme theme={themes[defaultThemeSlug]} mode="light">
+          {page === 'transactions' && <Theme theme={themes[defaultThemeSlug]} mode="dark">
             <Transactions key={month} report={report} filters={filters} change={setFilters} />
           </Theme>}
           {page === 'accounts' && <Accounts report={report} selected={filters.account} select={account => setFilters({ ...noFilters, account })}

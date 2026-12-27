@@ -1,19 +1,19 @@
 import { categories, monthOffset, summarize } from '@expense/core/reporting.mjs';
 
 export const accounts = [
-  { id: 'rbc', institution: 'RBC', name: 'RBC Chequing', type: 'Chequing', mask: '4821', art: '0%' },
-  { id: 'bmo', institution: 'BMO', name: 'BMO Mastercard', type: 'Credit card', mask: '7609', art: '50%' },
-  { id: 'scotia', institution: 'Scotiabank', name: 'Scotia Visa', type: 'Credit card', mask: '3914', art: '100%' },
+  { id: 'rbc', institution: 'RBC', name: 'RBC Chequing', type: 'Chequing', mask: '4821' },
+  { id: 'bmo', institution: 'BMO', name: 'BMO Mastercard', type: 'Credit card', mask: '7609' },
+  { id: 'scotia', institution: 'Scotiabank', name: 'Scotia Visa', type: 'Credit card', mask: '3914' },
 ];
 
 const colours = {
-  housing: '#087af8', groceries: '#32c2ae', food: '#ff9d42', transport: '#6777d9',
+  housing: '#0091ff', groceries: '#32c2ae', food: '#ff9d42', transport: '#6777d9',
   shopping: '#ff6575', subscriptions: '#69caff', other: '#8696a9',
 };
 export const spendingCategories = categories.map(category => ({ ...category, colour: colours[category.id] }));
 export const activityTypes = [
   ...spendingCategories.filter(category => category.id !== 'other'),
-  { id: 'income', name: 'Income', colour: '#108664' },
+  { id: 'income', name: 'Income', colour: '#30d158' },
   { id: 'payment', name: 'Card payments', colour: '#68758a' },
 ];
 
