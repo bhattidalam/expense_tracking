@@ -1,0 +1,8 @@
+{
+  "name": "expense-tracking-sync",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@expense/core": "*"
+  }
+}

@@ -10,8 +10,8 @@ Install Node.js 22.9 or later, Docker, and the Supabase CLI. Keep Docker running
 
 ```sh
 npm ci
-supabase start --workdir src
-supabase status --workdir src
+supabase start
+supabase status
 ```
 
 Create an ignored `.env` at the repository root. Use the local Supabase API URL and publishable key. Copy the Plaid client ID and Sandbox secret from the Plaid Dashboard. Generate a separate random value for the internal worker key with `openssl rand -hex 32`.
@@ -39,7 +39,7 @@ npm run worker
 npm run dev
 ```
 
-Open [the local workspace](http://127.0.0.1:4173/overview) and sign in as `expense-demo@example.test` with `local-expense-test`. The seed also provides `expense-second@example.test` with the same local-only password and a separate workspace. Supabase applies migrations and loads fictional data on initial startup. An existing local database can apply new migrations with `supabase migration up --workdir src --local`. Reset only a disposable local database if you need to reload the seed.
+Open [the local workspace](http://127.0.0.1:4173/overview) and sign in as `expense-demo@example.test` with `local-expense-test`. The seed also provides `expense-second@example.test` with the same local-only password and a separate workspace. Supabase applies migrations and loads fictional data on initial startup. An existing local database can apply new migrations with `supabase migration up --local`. Reset only a disposable local database if you need to reload the seed.
 
 Choose **Connect account** to open Plaid Link. Search for **Tartan-Dominion Bank of Canada** and use the test credentials `user_good` and `pass_good` when prompted. Initial history can take a short time to arrive. Account balances, imported transactions, and manual purchases persist across reloads. The original [interactive prototype](http://127.0.0.1:4173/index.html) remains available for exploring fictional data without signing in. [Plaid Sandbox test credentials](https://plaid.com/docs/sandbox/test-credentials/)
 
@@ -49,7 +49,7 @@ For webhook testing, set `PLAID_WEBHOOK_URL` in `.env` to a public HTTPS URL tha
 
 The live app uses Plaid Production and limits the import to chequing and credit-card accounts that support Transactions. Check your target institutions in Link. Enable real-data access and Transactions for your application in the Plaid Dashboard, and configure the applicable Canadian use case under Link customization. [Plaid launch checklist](https://plaid.com/docs/launch-checklist/)
 
-Use a separate Supabase project or isolated instance for real account data. Apply the migration in `src/supabase/migrations/` and provision your own app sign-in in Supabase Authentication. For hosted Supabase, use the migrations-only `supabase db push --workdir src --remote` against the intended project. Leave the local seed and its test sign-ins in Sandbox. [Supabase migration guide](https://supabase.com/docs/guides/deployment/database-migrations)
+Use a separate Supabase project or isolated instance for real account data. Apply the migration in `supabase/migrations/` and provision your own app sign-in in Supabase Authentication. For hosted Supabase, use the migrations-only `supabase db push --remote` against the intended project. Leave the local seed and its test sign-ins in Sandbox. [Supabase migration guide](https://supabase.com/docs/guides/deployment/database-migrations)
 
 Create an ignored `.env.plaid-live` at the repository root. Use your live instance's URL and publishable key, plus the Plaid client ID and **Production** secret. Generate a new internal worker key with `openssl rand -hex 32`.
 
@@ -80,9 +80,9 @@ Build with `npm run build`. Start `npm run worker:live` and `npm run start:live`
 ```sh
 npm run build
 npm test
-supabase test db --workdir src
+supabase test db
 ```
 
-The Next.js dashboard and same-origin routes live in `src/web/app/`. The local worker in `src/web/worker.mjs` reads the durable sync queue and holds the Supabase service role key. Migrations, local fixtures, and row-level security tests live in `src/supabase/`.
+The Next.js dashboard and same-origin routes live in `apps/web/app/`. The local worker in `apps/sync/worker.mjs` reads the durable sync queue and holds the Supabase service role key. Shared bank, reporting and database code lives in `packages/core/`. The iPhone app belongs in `apps/ios/`. Migrations, local fixtures, and row-level security tests live in `supabase/`.
 
-[Architecture and phases](plan/architecture.md) · [Plaid integration plan](plan/plaid.md) · [Product plan](plan/product.md) · [Dashboard design](plan/design.md)
+[Architecture and phases](docs/architecture.md) · [Plaid integration plan](docs/plaid.md) · [Product plan](docs/product.md) · [Dashboard design](docs/design.md)

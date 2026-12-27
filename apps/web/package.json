@@ -5,6 +5,7 @@
   "dependencies": {
     "@astryxdesign/core": "0.7.28",
     "@astryxdesign/theme-neutral": "0.7.28",
+    "@expense/core": "*",
     "@stylexjs/stylex": "0.19.2",
     "@supabase/supabase-js": "2.120.0",
     "lucide-react": "1.91.0",

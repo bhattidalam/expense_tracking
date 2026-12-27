@@ -1,10 +1,10 @@
-import { errorReply, jsonBody, reply, RequestError } from '../../../lib/http.mjs';
-import { acceptsPublicToken, initialLink, plaidEnvironment, PlaidError } from '../../../lib/plaid/client.mjs';
-import { syncService } from '../../../lib/plaid/service.mjs';
-import { verifiedWebhook } from '../../../lib/plaid/verify-webhook.mjs';
-import { isUuid } from '../../../lib/reporting.mjs';
-import { publicConfig, supabase } from '../../../lib/supabase/client.mjs';
-import { listAccounts, listTransactions, manualPurchase, overview } from '../../../lib/supabase/dashboard.mjs';
+import { errorReply, jsonBody, reply, RequestError } from '@expense/core/http.mjs';
+import { acceptsPublicToken, initialLink, plaidEnvironment, PlaidError } from '@expense/core/plaid/client.mjs';
+import { syncService } from '@expense/core/plaid/service.mjs';
+import { verifiedWebhook } from '@expense/core/plaid/verify-webhook.mjs';
+import { isUuid } from '@expense/core/reporting.mjs';
+import { publicConfig, supabase } from '@expense/core/supabase/client.mjs';
+import { listAccounts, listTransactions, manualPurchase, overview } from '@expense/core/supabase/dashboard.mjs';
 
 export const runtime = 'nodejs';
 

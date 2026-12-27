@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation';
 import { Workspace } from '../../components/workspace.jsx';
 import { Preview } from '../../components/preview/preview.jsx';
-import { calendarDate } from '../../lib/reporting.mjs';
-import { publicConfig } from '../../lib/supabase/client.mjs';
+import { calendarDate } from '@expense/core/reporting.mjs';
+import { publicConfig } from '@expense/core/supabase/client.mjs';
 
 export const dynamic = 'force-dynamic';
 
