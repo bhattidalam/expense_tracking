@@ -16,6 +16,7 @@
     "worker:live": "PLAID_ENV=production SYNC_SERVICE_PORT=4184 node --env-file=.env.plaid-live --env-file=.env.plaid-live.worker apps/sync/worker.mjs",
     "deploy:sync": "wrangler deploy -c apps/sync/wrangler.jsonc --env=\"\"",
     "deploy:web": "npm run build && wrangler deploy -c apps/web/wrangler.jsonc --env=\"\"",
+    "deploy:production": "node scripts/deploy-production.mjs",
     "deploy:sandbox": "npm run build && wrangler deploy -c apps/sync/wrangler.jsonc --env sandbox && wrangler deploy -c apps/web/wrangler.jsonc --env sandbox"
   },
   "devDependencies": {
