@@ -1,0 +1,26 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "expense-sync",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // No public address. Only the web Worker's service binding can call it.
+  "workers_dev": false,
+  "preview_urls": false,
+  // UTC. Every 5 minutes picks up retries; every 4 hours queues all connections.
+  "triggers": { "crons": ["*/5 * * * *", "0 */4 * * *"] },
+  "vars": { "PLAID_ENV": "production" },
+  "secrets": {
+    "required": ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "PLAID_TOKEN_KEY", "PLAID_CLIENT_ID", "PLAID_SECRET"]
+  },
+  "observability": { "enabled": true },
+  // Plaid Sandbox, against its own Supabase project. Vars and secrets are not inherited.
+  "env": {
+    "sandbox": {
+      "vars": { "PLAID_ENV": "sandbox" },
+      "secrets": {
+        "required": ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "PLAID_TOKEN_KEY", "PLAID_CLIENT_ID", "PLAID_SECRET"]
+      }
+    }
+  }
+}

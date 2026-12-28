@@ -1,5 +1,5 @@
 import { RequestError } from '../http.mjs';
-import { balances, calendarDate, categories, creditBalance, isDate, isMonth, isUuid, monthOffset, reportingActivity, summarize } from '../reporting.mjs';
+import { balances, calendarDate, categories, creditBalance, isDate, isMonth, isUuid, monthOffset, monthReport, reportingActivity } from '../reporting.mjs';
 
 const transactionFields = 'id,account_id,reporting_date,amount_minor,currency,merchant,category,pending,kind,source';
 const accountFields = 'id,connection_id,name,mask,type,subtype,currency,available_balance_minor,current_balance_minor,balance_at';
@@ -60,18 +60,42 @@ async function flagManualDuplicates(db, records) {
     : record);
 }
 
+const refundWindowStart = (date) => {
+  const start = new Date(date + 'T00:00:00Z');
+  start.setUTCDate(start.getUTCDate() - 90);
+  return start.toISOString().slice(0, 10);
+};
+
+// A refund counts when the same account and merchant had a large enough purchase in the 90 days before it.
+export function hasPurchase(refund, purchases) {
+  const start = refundWindowStart(refund.reporting_date);
+  const merchant = refund.merchant.toLocaleLowerCase('en-CA');
+  return purchases.some((purchase) => purchase.account_id === refund.account_id &&
+    purchase.category === refund.category && purchase.merchant.toLocaleLowerCase('en-CA') === merchant &&
+    purchase.reporting_date >= start && purchase.reporting_date <= refund.reporting_date &&
+    purchase.amount_minor >= -refund.amount_minor);
+}
+
+// One paged query for all refunds, to stay within the calls a Worker may make per request.
 async function matchRefunds(db, records) {
-  const matched = new Set();
-  for (const refund of records.filter((record) => record.kind === 'refund' && record.account_id)) {
-    const start = new Date(refund.reporting_date + 'T00:00:00Z');
-    start.setUTCDate(start.getUTCDate() - 90);
-    const purchase = await checked(db.from('transactions').select('id')
-      .eq('account_id', refund.account_id).eq('kind', 'purchase').eq('pending', false).eq('currency', 'CAD')
-      .eq('source', 'plaid').ilike('merchant', merchantPattern(refund.merchant)).eq('category', refund.category)
-      .gte('reporting_date', start.toISOString().slice(0, 10)).lte('reporting_date', refund.reporting_date)
-      .gte('amount_minor', -refund.amount_minor).limit(1).maybeSingle());
-    if (purchase) matched.add(refund.id);
+  const refunds = records.filter((record) => record.kind === 'refund' && record.account_id);
+  const purchases = [];
+  if (refunds.length) {
+    const dates = refunds.map((refund) => refund.reporting_date).sort();
+    let cursor;
+    for (;;) {
+      const query = db.from('transactions').select('id,account_id,merchant,category,reporting_date,amount_minor')
+        .eq('kind', 'purchase').eq('pending', false).eq('currency', 'CAD').eq('source', 'plaid')
+        .in('account_id', [...new Set(refunds.map((refund) => refund.account_id))])
+        .gte('reporting_date', refundWindowStart(dates[0])).lte('reporting_date', dates.at(-1))
+        .gte('amount_minor', Math.min(...refunds.map((refund) => -refund.amount_minor)));
+      const page = await checked(sortedTransactions(after(query, cursor)).limit(1000));
+      purchases.push(...page);
+      if (page.length < 1000) break;
+      cursor = cursorFor(page.at(-1));
+    }
   }
+  const matched = new Set(refunds.filter((refund) => hasPurchase(refund, purchases)).map((refund) => refund.id));
   return records.filter((record) => record.kind !== 'refund' || matched.has(record.id));
 }
 
@@ -127,19 +151,19 @@ async function reportRows(db, firstMonth, lastMonth, account) {
   }
 }
 
+// Every month from the first transaction to the latest, using two queries however long the history is.
 async function monthOptions(db, current, account) {
-  const months = new Set([current]);
-  let before = '2100-01-01';
-  for (;;) {
-    const query = db.from('transactions').select('reporting_date').lt('reporting_date', before);
+  const edge = (ascending) => {
+    const query = db.from('transactions').select('reporting_date');
     if (account) query.eq('account_id', account);
-    const row = await checked(query.order('reporting_date', { ascending: false }).limit(1).maybeSingle());
-    if (!row) break;
-    const month = row.reporting_date.slice(0, 7);
-    months.add(month);
-    before = month + '-01';
-  }
-  return [...months].sort().reverse();
+    return checked(query.order('reporting_date', { ascending }).limit(1).maybeSingle());
+  };
+  const [first, last] = await Promise.all([edge(true), edge(false)]);
+  const earliest = first?.reporting_date.slice(0, 7) || current;
+  const latest = last && last.reporting_date.slice(0, 7) > current ? last.reporting_date.slice(0, 7) : current;
+  const months = [];
+  for (let month = latest; month >= earliest && month > '2000-01'; month = monthOffset(month, -1)) months.push(month);
+  return months.includes(current) ? months : [current, ...months];
 }
 
 export async function overview(db, search) {
@@ -147,7 +171,6 @@ export async function overview(db, search) {
   const month = getMonth(search, today.slice(0, 7));
   const account = getAccount(search);
   const showTrend = search.get('trend') === '1';
-  const previousMonth = monthOffset(month, -1);
   const [rows, wallet, months] = await Promise.all([
     reportRows(db, monthOffset(month, showTrend ? -5 : -1), month, account),
     listAccounts(db),
@@ -155,22 +178,9 @@ export async function overview(db, search) {
   ]);
   const classified = classifyRows(rows, wallet.accounts).filter(({ kind }) => kind === 'purchase' || kind === 'refund');
   const expenses = await matchRefunds(db, classified);
-  const byMonth = new Map();
-  for (const entry of expenses) {
-    const key = entry.reporting_date.slice(0, 7);
-    if (!byMonth.has(key)) byMonth.set(key, []);
-    byMonth.get(key).push(entry);
-  }
-  const current = byMonth.get(month) || [];
-  const prior = byMonth.get(previousMonth) || [];
-  const earliest = months.at(-1);
-  const trend = showTrend ? Array.from({ length: 6 }, (_, index) => monthOffset(month, index - 5))
-    .filter((key) => key >= earliest)
-    .map((key) => ({ month: key, net: summarize(byMonth.get(key) || []).net })) : [];
   return {
-    month, today, months, account, wallet, ...summarize(current), available: balances(wallet.accounts),
-    cardBalance: creditBalance(wallet.accounts), priorNet: prior.length ? summarize(prior).net : null,
-    recent: current.slice(0, 5), trend,
+    month, today, months, account, wallet, available: balances(wallet.accounts),
+    cardBalance: creditBalance(wallet.accounts), ...monthReport(expenses, month, months.at(-1), showTrend),
   };
 }
 
