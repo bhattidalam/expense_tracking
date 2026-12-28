@@ -38,7 +38,7 @@ final class DemoService: ExpenseService {
             }
         }
         return Overview(
-            month: month, today: "2026-12-27", months: ["2026-12", "2026-11", "2026-10", "2026-09"],
+            month: month, account: account, today: "2026-12-27", months: ["2026-12", "2026-11", "2026-10", "2026-09"],
             wallet: Wallet(accounts: accounts, connections: [
                 Connection(id: "bank", institutionName: "Northbank", status: "connected", lastSuccessfulSyncAt: "2026-12-27T13:00:00Z"),
             ]),
@@ -47,6 +47,10 @@ final class DemoService: ExpenseService {
                                       "transport": 12875, "subscriptions": 4697, "other": 3250],
             count: empty ? 0 : 27, average: empty ? 0 : 9301, available: 324816, cardBalance: 84237,
             priorNet: empty ? nil : 263452,
+            priorBreakdown: empty ? nil : ["housing": 145000, "groceries": 52010, "shopping": 30115, "food": 17020,
+                                           "transport": 11800, "subscriptions": 4697, "other": 2810],
+            trend: [("2026-07", 291000), ("2026-08", 325400), ("2026-09", 268800), ("2026-10", 342100),
+                    ("2026-11", 263452), (month, empty ? 0 : 247118)].map { TrendPoint(month: $0.0, net: $0.1) },
             recent: empty ? [] : entries.filter { $0.kind == "purchase" && !$0.pending }
         )
     }

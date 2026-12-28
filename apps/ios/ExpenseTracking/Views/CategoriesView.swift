@@ -1,46 +1,63 @@
 import SwiftUI
 
 struct CategoriesView: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         Screen(title: "Categories", showsAdd: false) { data in
-            let rows = SpendingCategory.all
-                .map { ($0, data.breakdown[$0.id] ?? 0) }
-                .filter { $0.1 != 0 }
-                .sorted { $0.1 > $1.1 }
-            if rows.isEmpty {
-                Text("No posted expenses this month.").font(.headline).frame(maxWidth: .infinity).card()
-            } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("\(Format.money(data.net)) in net spending").font(.headline)
-                    ForEach(rows, id: \.0.id) { category, cents in
-                        row(category, cents, share: data.net > 0 ? max(0, Double(cents) / Double(data.net)) : 0)
-                    }
+            let rows = data.categoryAmounts.filter { $0.cents != 0 || ($0.prior ?? 0) != 0 }
+            let largest = max(1, rows.map(\.cents).max() ?? 0)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(Format.money(data.net)) in net spending").font(.ui(22, 700)).tracking(-0.4)
+                Text((data.priorBreakdown == nil ? "" : "Compared with \(Format.monthName(Format.previousMonth(data.month))) · ")
+                     + "select a category to see its activity")
+                    .font(.ui(12)).foregroundStyle(Palette.muted).padding(.bottom, 10)
+                if rows.isEmpty {
+                    Rule()
+                    Text("No posted expenses this month.").foregroundStyle(Palette.muted)
+                        .frame(maxWidth: .infinity).padding(.vertical, 28)
                 }
-                .card()
+                ForEach(rows.indices, id: \.self) { index in
+                    Rule()
+                    Button { model.showActivity(category: rows[index].category.id) } label: {
+                        row(rows[index], shade: Palette.shades[index], net: data.net, largest: largest)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
+            .panel()
         }
     }
 
-    private func row(_ category: SpendingCategory, _ cents: Int, share: Double) -> some View {
-        HStack(spacing: 12) {
-            CategoryIcon(name: category.icon)
-            VStack(alignment: .leading, spacing: 5) {
-                HStack {
-                    Text(category.name)
-                    Spacer()
-                    Text(Format.money(cents))
-                }
-                .font(.subheadline)
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color(.tertiarySystemFill))
-                        Capsule().fill(Color.accentColor).frame(width: max(6, proxy.size.width * min(share, 1)))
-                    }
-                }
-                .frame(height: 6)
-                Text(share.formatted(.percent.precision(.fractionLength(1)))).font(.caption).foregroundStyle(.secondary)
+    private func row(_ entry: (category: SpendingCategory, cents: Int, prior: Int?), shade: Color, net: Int, largest: Int) -> some View {
+        let change = entry.prior.map { entry.cents - $0 }
+        return VStack(spacing: 6) {
+            HStack(spacing: 10) {
+                Text(entry.category.name).font(.ui(15, 700)).lineLimit(1)
+                Spacer()
+                Text(Format.money(entry.cents)).font(.ui(15, 700))
             }
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 3).fill(Palette.rule)
+                    RoundedRectangle(cornerRadius: 3).fill(shade)
+                        .frame(width: proxy.size.width * Double(max(0, entry.cents)) / Double(largest))
+                }
+            }
+            .frame(height: 8)
+            HStack {
+                Text(net > 0 ? (Double(entry.cents) / Double(net)).formatted(.percent.precision(.fractionLength(1))) : "")
+                    .foregroundStyle(Palette.muted)
+                Spacer()
+                if let change {
+                    Text(change == 0 ? "no change" : (change < 0 ? "−" : "+") + Format.money(abs(change)))
+                        .foregroundStyle(change < 0 ? Palette.green : change > 0 ? Palette.amber : Palette.muted)
+                }
+            }
+            .font(.ui(12))
         }
+        .padding(.vertical, 10)
+        .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
 }

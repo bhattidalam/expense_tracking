@@ -1,13 +1,5 @@
 import SwiftUI
 
-extension View {
-    func card(_ padding: CGFloat = 16) -> some View {
-        self.padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 26))
-    }
-}
-
 /// Title row, month and account filters, and the scrolling body shared by the four tabs.
 struct Screen<Content: View>: View {
     @Environment(AppModel.self) private var model
@@ -21,179 +13,194 @@ struct Screen<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text(title).font(.largeTitle.bold())
-                    Spacer()
-                    if showsAdd, model.overview?.wallet.accounts.isEmpty == false {
-                        Button { adding = true } label: {
-                            Image(systemName: "plus").font(.title3.weight(.semibold)).frame(width: 30, height: 36)
-                        }
-                        .buttonStyle(.glassProminent)
-                        .buttonBorderShape(.circle)
-                        .accessibilityLabel("Add transaction")
-                    }
-                }
-                .frame(minHeight: 50)
-
+            VStack(alignment: .leading, spacing: 10) {
+                header
                 if let overview = model.overview {
-                    if showsFilters, !overview.wallet.accounts.isEmpty {
-                        HStack(spacing: 8) {
-                            chip(Format.month(overview.month))
-                            chip(overview.wallet.accounts.first { $0.id == model.account }?.name ?? "All accounts")
+                    if let error = model.loadError {
+                        Banner(title: "Could not refresh", text: error, color: Palette.red, action: "Retry") {
+                            Task { await model.reload() }
                         }
                     }
-                    if let error = model.loadError { Notice(title: "Could not refresh", text: error, color: .orange) }
                     content(overview)
                 } else if let error = model.loadError {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Notice(title: "Could not load your workspace", text: error, color: .red)
-                        Button("Try again") { Task { await model.reload() } }.buttonStyle(.borderedProminent)
-                        Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+                    EmptyPanel(title: "Could not load your workspace", text: error) {
+                        Button("Try again") { Task { await model.reload() } }.buttonStyle(.solidPill)
+                        Button("Sign out") { Task { await model.signOut() } }.buttonStyle(.pill)
                     }
                 } else {
                     LoadingCards()
                 }
             }
             .padding(.horizontal, 16)
+            .padding(.top, 8)
             .padding(.bottom, 16)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(PageBackground())
         .refreshable { await model.changed() }
         .sheet(isPresented: $picking) { FilterSheet() }
         .sheet(isPresented: $adding) { AddTransactionView() }
     }
 
-    private func chip(_ label: String) -> some View {
-        Button("\(label) ▾") { picking = true }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .lineLimit(1)
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Text(title).font(.ui(32, 700)).tracking(-0.6).lineLimit(1).accessibilityAddTraits(.isHeader)
+                Spacer()
+                if showsAdd, model.accounts.contains(where: { $0.currency == "CAD" }) {
+                    Button { adding = true } label: {
+                        Image(systemName: "plus").font(.system(size: 20, weight: .medium)).foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(Palette.ink, in: .circle)
+                    }
+                    .accessibilityLabel("Add transaction")
+                }
+            }
+            .frame(minHeight: 46)
+            if showsFilters, let overview = model.overview, !overview.wallet.accounts.isEmpty {
+                HStack(spacing: 8) {
+                    Button("\(Format.month(model.month ?? overview.month)) ▾") { picking = true }
+                    Button("\(model.accounts.first { $0.id == model.account }?.name ?? "All accounts") ▾") { picking = true }
+                }
+                .buttonStyle(.pill)
+            }
+        }
+        .padding(.bottom, 4)
     }
 }
 
-struct Notice: View {
+/// A bordered notice above the figures, with an optional action.
+struct Banner: View {
     let title: String
     let text: String
-    let color: Color
+    var color = Palette.ink
+    var action: String?
+    var perform: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(color)
-            Text(text).font(.footnote).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.ui(14, 700)).foregroundStyle(color)
+            Text(text).font(.ui(12)).foregroundStyle(Palette.muted)
+            if let action {
+                Button(action, action: perform).buttonStyle(.pill).padding(.top, 6)
+            }
         }
-        .card()
-        .overlay(RoundedRectangle(cornerRadius: 26).stroke(color.opacity(0.7)))
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(color))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+struct EmptyPanel<Actions: View>: View {
+    let title: String
+    let text: String
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Text(title).font(.ui(20, 800)).multilineTextAlignment(.center)
+            Text(text).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+            actions
+        }
+        .frame(maxWidth: .infinity, minHeight: 360)
+        .panel()
     }
 }
 
 struct LoadingCards: View {
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(0..<3, id: \.self) { _ in
-                VStack(alignment: .leading, spacing: 8) {
-                    Capsule().frame(width: 80, height: 10)
-                    RoundedRectangle(cornerRadius: 6).frame(width: 140, height: 22)
+                VStack(alignment: .leading, spacing: 12) {
+                    Capsule().frame(width: 110, height: 12)
+                    RoundedRectangle(cornerRadius: 6).frame(width: 220, height: 28)
                 }
-                .foregroundStyle(Color(.tertiarySystemFill))
-                .frame(height: 80)
-                .card()
+                .foregroundStyle(Palette.line)
+                .frame(height: 92)
+                .panel(horizontal: 20)
             }
-            Text("Loading your workspace…").font(.footnote).foregroundStyle(.secondary)
+            Text("Loading your workspace…").foregroundStyle(Palette.muted)
         }
     }
 }
 
-struct CategoryIcon: View {
-    let name: String
-    var tint = Color.primary
+/// Heading line inside a panel, with a note or link on the right.
+struct PanelHead: View {
+    let title: String
+    var note: String?
+    var link: String?
+    var perform: () -> Void = {}
 
     var body: some View {
-        Image(name).resizable().scaledToFit().frame(width: 19, height: 19)
-            .foregroundStyle(tint)
-            .frame(width: 36, height: 36)
-            .background(Color(.tertiarySystemFill), in: .circle)
-            .accessibilityHidden(true)
+        HStack {
+            Text(title).font(.ui(13, 700)).foregroundStyle(Palette.muted).accessibilityAddTraits(.isHeader)
+            Spacer()
+            if let note { Text(note).font(.ui(12)).foregroundStyle(Palette.muted) }
+            if let link {
+                Button(link, action: perform).font(.ui(13, 600)).buttonStyle(.plain)
+                    .frame(minHeight: 28).contentShape(.rect)
+            }
+        }
     }
 }
 
+struct Rule: View {
+    var body: some View { Palette.rule.frame(height: 1) }
+}
+
+/// Transaction rows inside a panel. Tapping one opens its details.
 struct EntryList: View {
     let entries: [Entry]
     let accounts: [Account]
-    var showsDate = false
     @State private var selected: Entry?
 
     var body: some View {
-        VStack(spacing: 0) {
+        LazyVStack(spacing: 0) {
             ForEach(entries) { entry in
+                if entry.id != entries.first?.id { Rule() }
                 Button { selected = entry } label: { row(entry) }.buttonStyle(.plain)
-                if entry.id != entries.last?.id { Divider() }
             }
         }
-        .padding(.vertical, -12)
-        .card()
-        .sheet(item: $selected) { TransactionDetailView(entry: $0, account: account(for: $0)) }
+        .sheet(item: $selected) { entry in
+            TransactionDetailView(entry: entry, account: accounts.first { $0.id == entry.accountId })
+        }
     }
-
-    private func account(for entry: Entry) -> Account? { accounts.first { $0.id == entry.accountId } }
 
     private func row(_ entry: Entry) -> some View {
-        let payment = entry.kind == "payment" || entry.kind == "transfer"
-        let credit = entry.amountMinor < 0
+        let account = accounts.first { $0.id == entry.accountId }?.name ?? "Archived account"
+        let detail = [Format.day(entry.reportingDate), entry.flag ?? entry.label, account].joined(separator: " · ")
         return HStack(spacing: 12) {
-            CategoryIcon(name: payment ? "icon-bank" : SpendingCategory.named(entry.category).icon,
-                         tint: payment ? .accentColor : .primary)
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.merchant).lineLimit(1)
-                Text(subtitle(entry)).font(.footnote).foregroundStyle(entry.pending ? Color.orange : .secondary).lineLimit(1)
+                Text(entry.merchant).font(.ui(15, 600)).lineLimit(1)
+                Text(detail).font(.ui(12)).lineLimit(1)
+                    .foregroundStyle(entry.pending || entry.possibleDuplicate == true ? Palette.amber : Palette.muted)
             }
             Spacer(minLength: 8)
-            Text(Format.money(entry.amountMinor, currency: entry.currency))
-                .foregroundStyle(credit ? Color.green : payment ? .secondary : .primary)
+            Text(entry.signedAmount).font(.ui(15, 700)).monospacedDigit()
+                .foregroundStyle(entry.isMovement ? Palette.muted : entry.amountMinor < 0 ? Palette.green : Palette.ink)
         }
-        .padding(.vertical, 10)
+        .frame(minHeight: 50)
         .contentShape(.rect)
-    }
-
-    private func subtitle(_ entry: Entry) -> String {
-        let accountName = account(for: entry).map { $0.isCard ? "Card" : $0.kindName }
-        let labels = ["payment": "Credit card payment", "transfer": "Transfer", "refund": "Refund", "income": "Income"]
-        var first = labels[entry.kind] ?? SpendingCategory.named(entry.category).name
-        if entry.source == "manual" { first = "Manual" }
-        if entry.pending { first = "Pending" }
-        if entry.possibleDuplicate == true { first = "Possible duplicate" }
-        return [first, showsDate ? Format.day(entry.reportingDate) : accountName].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
+/// The white account summary shown inside sheets.
 struct AccountCard: View {
     let account: Account
 
     var body: some View {
-        VStack {
-            HStack(alignment: .top) {
-                Text(account.name).font(.headline).lineLimit(1)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(account.name).font(.ui(15, 700)).lineLimit(1)
                 Spacer()
-                Text(Format.money(account.shownBalance, currency: account.currency)).font(.title3.weight(.semibold))
+                Text(account.ending).font(.ui(12)).foregroundStyle(Palette.muted)
             }
-            Spacer()
-            HStack(alignment: .bottom) {
-                Text("\(account.kindName) \(account.maskedName)").font(.subheadline)
-                Spacer()
-                Text(account.balanceLabel).font(.caption)
-            }
+            Text(Format.money(account.shownBalance, currency: account.currency)).font(.ui(26, 800)).tracking(-0.6)
+            Text("\(account.balanceKind) · \(account.currency)").font(.ui(12)).foregroundStyle(Palette.muted)
         }
-        .foregroundStyle(account.isSavings ? Color(red: 0.08, green: 0.08, blue: 0.10) : .white)
-        .padding(16)
-        .frame(minHeight: 96)
-        .background(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 20))
-    }
-
-    private var colors: [Color] {
-        func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
-        if account.isCard { return [rgb(28, 74, 184), rgb(13, 28, 87)] }
-        if account.isSavings { return [rgb(219, 222, 229), rgb(153, 161, 173)] }
-        return [rgb(59, 61, 69), rgb(23, 23, 28)]
+        .padding(.horizontal, 16).padding(.vertical, 14)
+        .background(.white, in: .rect(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Palette.line))
     }
 }
 
@@ -203,37 +210,58 @@ struct DetailRows: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(rows.indices, id: \.self) { index in
-                HStack {
-                    Text(rows[index].0)
+                Rule()
+                HStack(spacing: 12) {
+                    Text(rows[index].0).foregroundStyle(Palette.muted)
                     Spacer()
-                    Text(rows[index].1).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                    Text(rows[index].1).font(.ui(15, 700)).multilineTextAlignment(.trailing)
                 }
-                .padding(.vertical, 12)
-                if index < rows.count - 1 { Divider() }
+                .frame(minHeight: 46)
+                .accessibilityElement(children: .combine)
             }
         }
-        .padding(.vertical, -12)
-        .card()
     }
 }
 
+/// Close button, centred title and an optional confirm button, above a scrolling body.
 struct SheetScaffold<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
+    var confirm: (() -> Void)?
     @ViewBuilder let content: Content
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) { content }.padding(16)
-            }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.system(size: 14, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                        .overlay(Circle().stroke(Palette.line))
+                        .contentShape(.circle)
+                }
+                .accessibilityLabel("Close")
+                Text(title).font(.ui(17, 800)).frame(maxWidth: .infinity).lineLimit(1).accessibilityAddTraits(.isHeader)
+                if let confirm {
+                    Button(action: confirm) {
+                        Image(systemName: "checkmark").font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.panel)
+                            .frame(width: 44, height: 44)
+                            .background(Palette.ink, in: .circle)
+                    }
+                    .accessibilityLabel("Apply")
+                } else {
+                    Color.clear.frame(width: 44, height: 44)
                 }
             }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 12)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) { content }
+                    .padding(.horizontal, 16).padding(.bottom, 24)
+            }
+            .scrollDismissesKeyboard(.interactively)
         }
+        .background(Palette.panel)
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(28)
     }
 }

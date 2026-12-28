@@ -2,8 +2,6 @@ import SwiftUI
 
 struct ActivityView: View {
     @Environment(AppModel.self) private var model
-    @State private var query = ""
-    @State private var category: String?
     @State private var entries: [Entry] = []
     @State private var nextCursor: String?
     @State private var error: String?
@@ -11,61 +9,58 @@ struct ActivityView: View {
     @State private var loadingMore = false
 
     private var requestKey: String {
-        [model.overview?.month, model.account, category, query, String(model.revision)].map { $0 ?? "" }.joined(separator: "|")
+        [model.overview?.month, model.account, model.category, model.query, String(model.revision)]
+            .map { $0 ?? "" }.joined(separator: "|")
     }
 
     var body: some View {
+        @Bindable var model = model
         Screen(title: "Activity") { data in
-            HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search by merchant", text: $query).autocorrectionDisabled().submitLabel(.search)
-            }
-            .padding(.horizontal, 14).padding(.vertical, 9)
-            .background(Color(.tertiarySystemFill), in: .capsule)
-
+            TextField("Search by merchant", text: $model.query)
+                .autocorrectionDisabled().submitLabel(.search)
+                .fieldBox(radius: 22)
             Menu {
-                Button("All categories") { category = nil }
-                ForEach(SpendingCategory.all) { item in Button(item.name) { category = item.id } }
+                Button("All categories") { model.category = nil }
+                ForEach(SpendingCategory.all) { item in Button(item.name) { model.category = item.id } }
             } label: {
-                Text("\(category.map { SpendingCategory.named($0).name } ?? "All categories") ▾")
+                Text("\(model.category.map { SpendingCategory.named($0).name } ?? "All categories") ▾")
             }
-            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+            .buttonStyle(.pill)
 
-            if let error { Notice(title: "Could not load activity", text: error, color: .orange) }
-
+            if let error {
+                Banner(title: "Could not load activity", text: error, color: Palette.red, action: "Retry") {
+                    Task { await load() }
+                }
+            }
             if loading {
-                ProgressView().frame(maxWidth: .infinity)
+                Text("Loading transactions…").foregroundStyle(Palette.muted).frame(maxWidth: .infinity).panel(vertical: 28)
             } else if entries.isEmpty, error == nil {
-                VStack(spacing: 10) {
-                    Text("No activity for these filters").font(.headline)
-                    if category != nil || !query.isEmpty {
-                        Button("Clear search and category") { category = nil; query = "" }.buttonStyle(.bordered)
+                EmptyPanel(title: "No activity for these filters", text: "Try another merchant, category or month.") {
+                    if model.category != nil || !model.query.isEmpty {
+                        Button("Clear search and category") { model.category = nil; model.query = "" }.buttonStyle(.solidPill)
                     }
                 }
-                .frame(maxWidth: .infinity)
-                .card()
-            } else {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    ForEach(days, id: \.self) { day in
-                        Text(Format.longDay(day)).font(.footnote).foregroundStyle(.secondary)
-                        EntryList(entries: entries.filter { $0.reportingDate == day }, accounts: data.wallet.accounts)
-                    }
+            } else if !entries.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    EntryList(entries: entries, accounts: data.wallet.accounts)
+                    Rule()
+                    Text("Card payments and transfers are excluded from spending.").font(.ui(12)).foregroundStyle(Palette.muted)
                     if nextCursor != nil {
                         Button(loadingMore ? "Loading…" : "Load more") { Task { await loadMore() } }
-                            .disabled(loadingMore)
-                            .frame(maxWidth: .infinity)
+                            .buttonStyle(.pill).disabled(loadingMore)
                     }
                 }
+                .panel()
             }
         }
+        .scrollDismissesKeyboard(.immediately)
         .task(id: requestKey) { await load() }
     }
 
-    private var days: [String] { Set(entries.map(\.reportingDate)).sorted(by: >) }
-
     private func page(cursor: String?) async throws -> EntryPage? {
         guard let service = model.service, let month = model.overview?.month else { return nil }
-        return try await service.transactions(month: month, account: model.account, category: category, query: query, cursor: cursor)
+        return try await service.transactions(month: month, account: model.account, category: model.category,
+                                              query: model.query.trimmingCharacters(in: .whitespaces), cursor: cursor)
     }
 
     private func load() async {
@@ -75,7 +70,7 @@ struct ActivityView: View {
         error = nil
         do {
             // Wait for typing to pause. A newer request cancels this one.
-            if !query.isEmpty { try await Task.sleep(for: .milliseconds(300)) }
+            if !model.query.isEmpty { try await Task.sleep(for: .milliseconds(300)) }
             guard let result = try await page(cursor: nil) else { return }
             try Task.checkCancellation()
             entries = result.transactions

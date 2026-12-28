@@ -4,12 +4,17 @@ import SwiftUI
 struct ExpenseTrackingApp: App {
     @State private var model = AppModel()
 
+    init() { Urbanist.register() }
+
     var body: some Scene {
         WindowGroup {
             Group {
                 switch model.phase {
                 case .starting:
-                    ProgressView("Loading your workspace…")
+                    ZStack {
+                        PageBackground()
+                        ProgressView("Loading your workspace…")
+                    }
                 case .notConfigured:
                     ContentUnavailableView("Setup needed", systemImage: "gearshape",
                                            description: Text("Run apps/ios/scripts/configure.sh, then build again."))
@@ -20,7 +25,10 @@ struct ExpenseTrackingApp: App {
                 }
             }
             .environment(model)
-            .preferredColorScheme(.dark)
+            .font(.ui(15))
+            .foregroundStyle(Palette.ink)
+            .tint(Palette.ink)
+            .preferredColorScheme(.light)
             .task { await model.start() }
         }
     }

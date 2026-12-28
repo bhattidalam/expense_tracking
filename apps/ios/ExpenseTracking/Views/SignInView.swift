@@ -9,41 +9,42 @@ struct SignInView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Image(systemName: "chart.bar.fill")
-                    .font(.title.weight(.bold)).foregroundStyle(.black)
-                    .frame(width: 60, height: 60)
-                    .background(.white, in: .rect(cornerRadius: 14))
-                    .accessibilityHidden(true)
-                Text("Expense Tracking").font(.largeTitle.bold())
-                Text("Sign in to review your connected accounts and expenses.")
-                    .font(.subheadline).foregroundStyle(.secondary)
-
-                VStack(spacing: 12) {
-                    TextField("Email", text: $email)
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Expense Tracking").font(.ui(32, 700)).tracking(-0.6).accessibilityAddTraits(.isHeader)
+                Text("Sign in to review your connected accounts and expenses.").foregroundStyle(Palette.muted)
+                field("Email") {
+                    TextField("", text: $email)
                         .textContentType(.username).keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Divider()
-                    SecureField("Password", text: $password)
+                        .accessibilityLabel("Email")
+                        .fieldBox()
+                }
+                field("Password") {
+                    SecureField("", text: $password)
                         .textContentType(.password)
                         .onSubmit(signIn)
+                        .accessibilityLabel("Password")
+                        .fieldBox()
+                        // Urbanist draws very small password dots, so use the system font for them.
+                        .font(.system(size: 20))
                 }
-                .card()
-
-                if let error { Text(error).font(.footnote).foregroundStyle(.red) }
-
-                Button(action: signIn) {
-                    Text(busy ? "Signing in…" : "Sign in").fontWeight(.semibold).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .disabled(busy || email.isEmpty || password.isEmpty)
+                if let error { Text(error).font(.ui(13)).foregroundStyle(Palette.red) }
+                Button(busy ? "Signing in…" : "Sign in", action: signIn)
+                    .buttonStyle(.solidBlock)
+                    .disabled(busy || email.isEmpty || password.isEmpty)
             }
-            .padding(16)
-            .padding(.top, 80)
+            .padding(24)
+            .padding(.top, 90)
         }
-        .background(Color(.systemGroupedBackground))
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Palette.panel)
+    }
+
+    private func field(_ label: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.ui(12, 600)).foregroundStyle(Palette.muted)
+            content()
+        }
     }
 
     private func signIn() {

@@ -12,6 +12,7 @@ protocol ExpenseService {
 
 struct ServiceError: LocalizedError {
     let message: String
+    var status = 0
     var errorDescription: String? { message }
 }
 
@@ -34,6 +35,8 @@ struct AppConfig {
         AuthClient(
             url: supabaseURL.appendingPathComponent("auth/v1"),
             headers: ["apikey": key, "Authorization": "Bearer \(key)"],
+            // Named for the project, so pointing the app elsewhere never reuses another project's session.
+            storageKey: "session-\(supabaseURL.host ?? "")",
             localStorage: KeychainLocalStorage(),
             logger: nil
         )
@@ -45,7 +48,7 @@ struct RemoteService: ExpenseService {
     let token: () async throws -> String
 
     func overview(month: String?, account: String?) async throws -> Overview {
-        try await send("GET", "api/overview", query: ["month": month, "account": account])
+        try await send("GET", "api/overview", query: ["month": month, "account": account, "trend": "1"])
     }
 
     func transactions(month: String, account: String?, category: String?, query: String, cursor: String?) async throws -> EntryPage {
@@ -94,7 +97,7 @@ struct RemoteService: ExpenseService {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let message = (try? JSONDecoder().decode(Failure.self, from: data))?.error
-            throw ServiceError(message: message ?? "The server returned an error (\(status)).")
+            throw ServiceError(message: message ?? "The server returned an error (\(status)).", status: status)
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase

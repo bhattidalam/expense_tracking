@@ -10,6 +10,11 @@ final class AppModel {
     private(set) var overview: Overview?
     private(set) var service: ExpenseService?
     private(set) var isDemo = false
+    private(set) var webURL: URL?
+    var tab = AppTab.initial
+    /// The Activity search, held here so other screens can open a category.
+    var category: String?
+    var query = ""
     var month: String?
     var account: String?
     var loadError: String?
@@ -30,6 +35,7 @@ final class AppModel {
         guard let config = AppConfig.load() else { phase = .notConfigured; return }
         let auth = config.authClient()
         self.auth = auth
+        webURL = config.apiURL
         service = RemoteService(baseURL: config.apiURL) { try await auth.session.accessToken }
         if (try? await auth.session) != nil {
             phase = .signedIn
@@ -51,6 +57,9 @@ final class AppModel {
         overview = nil
         month = nil
         account = nil
+        category = nil
+        query = ""
+        tab = .overview
         loadError = nil
         phase = isDemo ? .signedIn : .signedOut
         if isDemo { await reload() }
@@ -68,6 +77,8 @@ final class AppModel {
         } catch is CancellationError {
         } catch {
             guard requested == (month, account) else { return }
+            // The server no longer accepts the session, so only signing in again helps.
+            if (error as? ServiceError)?.status == 401 { return await signOut() }
             loadError = error.localizedDescription
         }
     }
@@ -78,6 +89,16 @@ final class AppModel {
         overview = nil
         loadError = nil
         await reload()
+    }
+
+    var accounts: [Account] { overview?.wallet.accounts ?? [] }
+    var connections: [Connection] { overview?.wallet.connections ?? [] }
+    var importing: Bool { connections.contains { $0.status == "syncing" } }
+
+    func showActivity(category: String? = nil) {
+        self.category = category
+        query = ""
+        tab = .activity
     }
 
     func changed() async {
