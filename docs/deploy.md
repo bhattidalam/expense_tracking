@@ -50,3 +50,7 @@ Database migrations are applied by hand with `supabase db push` before deploying
 
 Repeat the steps without `--env sandbox` (use `--env=""`), with the production project and Production keys, and
 reuse the existing `PLAID_TOKEN_KEY` so the connected bank keeps working. Stop the local worker first.
+
+From this Mac, `npm run deploy:production` on a clean `main` does both Workers in one step. It reads the keys from
+`.env.plaid-live` and `.env.plaid-live.worker`, uploads them as Worker secrets, and refuses to run while the local
+live worker is running or new sign-ups are allowed.

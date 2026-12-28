@@ -77,10 +77,12 @@ input, select { min-height: 40px; border: 1px solid var(--line); border-radius: 
 .topbar nav a { display: flex; align-items: center; height: 38px; padding: 0 18px; border-radius: 999px; font-weight: 700; transition: background-color .15s; }
 .topbar nav a:hover { background: var(--rule); }
 .topbar nav a[aria-current="page"] { background: var(--ink); color: #f6f6f4; }
+.tab-icon { display: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 main { max-width: 1440px; margin: 0 auto; padding: 0 40px 28px; display: flex; flex-direction: column; gap: 16px; }
 .page-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 56px; }
 .page-heading h1 { margin-right: auto; }
+.add { gap: .35em; }
 
 .banner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; min-height: 42px; padding: 10px 20px; border-radius: 22px; background: var(--panel); }
 .banner p { flex: 1; min-width: 200px; color: var(--muted); overflow-wrap: anywhere; }
@@ -268,8 +270,12 @@ dialog.alert .button { margin-top: 12px; }
 }
 @media (max-width: 880px) {
   .topbar { grid-template-columns: 1fr auto; padding-inline: 16px; }
-  .topbar nav { position: fixed; z-index: 10; inset: auto 12px calc(10px + env(safe-area-inset-bottom)) 12px; max-width: 480px; margin-inline: auto; justify-content: space-between; border: 1px solid var(--line); background: rgb(252 252 251 / 92%); backdrop-filter: blur(16px); }
-  .topbar nav a { flex: 1; justify-content: center; height: 44px; padding: 0 6px; }
+  .topbar nav { position: fixed; z-index: 10; inset: auto 16px calc(12px + env(safe-area-inset-bottom)) 16px; max-width: 480px; margin-inline: auto; gap: 0; padding: 5px; background: var(--ink); box-shadow: 0 18px 34px -14px rgb(0 0 0 / 45%); }
+  .topbar nav a { flex: 1; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; height: 54px; padding: 0 2px; color: #b9b9b5; font-size: 11px; }
+  .topbar nav a:hover { background: transparent; }
+  .topbar nav a[aria-current="page"] { background: var(--panel); color: var(--ink); }
+  .topbar nav a:focus-visible { outline-color: var(--panel); outline-offset: -3px; }
+  .tab-icon { display: block; }
   main { padding: 0 16px calc(92px + env(safe-area-inset-bottom)); }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .charts { grid-template-columns: minmax(0, 1fr); }
@@ -280,8 +286,52 @@ dialog.alert .button { margin-top: 12px; }
   .category-table .panel-head p { text-align: left; }
   .notice { inset: auto 16px calc(80px + env(safe-area-inset-bottom)) auto; }
 }
+/* Phones: the same layout as the iPhone app. */
+@media (max-width: 600px) {
+  h1 { font-size: 32px; }
+  .page-heading { gap: 8px; padding-bottom: 2px; }
+  .page-heading::after { content: ''; order: 2; flex-basis: 100%; margin-top: -8px; }
+  .page-heading .add { order: 1; justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 24px; font-weight: 500; }
+  .add-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .page-heading .pill { order: 4; }
+  .page-heading .month-filter { order: 3; }
+  .page-heading .pill:not(.month-filter) { flex: 0 1 auto; max-width: 46vw; }
+  @media (max-width: 360px) { .page-heading .pill:not(.month-filter) { flex: 1 1 0; max-width: none; } }
+  .page-heading .pill select { min-height: 44px; }
+  .page-heading .pill:not(.month-filter) select { width: 100%; }
+
+  .stats { gap: 10px; }
+  .stat:first-child, .stats:not(.totals) .stat:last-child { grid-column: 1 / -1; }
+  .stats.totals .stat:nth-child(3) { order: 1; grid-column: 1 / -1; }
+  .stat:not(:first-child) { padding: 14px 16px; }
+  .stat:not(:first-child) strong { font-size: 22px; }
+
+  .entries button { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: 'merchant merchant merchant amount' 'date category account amount'; column-gap: 0; min-height: 50px; }
+  .entry-merchant strong { font-size: 15px; font-weight: 600; }
+  .entry-date, .entry-category, .entry-account { font-size: 12px; }
+  .entry-account { display: block; min-width: 0; }
+  .entry-category::before, .entry-account::before { content: '\00a0·\00a0'; }
+  .entries b { padding-left: 12px; font-size: 15px; }
+
+  .panel.filters { padding: 0; background: none; }
+  .search { flex-basis: 100%; }
+  .search input, .filters .pill select { min-height: 44px; border-radius: 22px; }
+  .search input { font-size: 16px; }
+
+  .category-table li a { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'name name amount' 'bar bar bar' 'share change change'; }
+  .category-table .share { text-align: left; }
+
+  .account-grid { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 6px 16px; border-radius: 22px; background: var(--panel); box-shadow: var(--shadow); }
+  .account-grid li + li { border-top: 1px solid var(--rule); }
+  button.account-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'name name amount' 'mask kind amount'; align-content: center; gap: 1px 0; min-height: 58px; padding: 9px 0; border-radius: 0; background: none; box-shadow: none; }
+  button.account-card .account-name { display: contents; }
+  button.account-card .account-name strong { grid-area: name; font-size: 15px; }
+  button.account-card .account-name small { grid-area: mask; }
+  button.account-card > small { grid-area: kind; }
+  button.account-card .account-name small:not(:empty)::after { content: '\00a0·\00a0'; }
+  button.account-card b { grid-area: amount; align-self: center; margin: 0; padding-left: 12px; font-size: 15px; }
+}
 @media (max-width: 480px) {
-  .stats { grid-template-columns: minmax(0, 1fr); }
   .pair { grid-template-columns: minmax(0, 1fr); }
   dialog.side { width: 100%; max-width: 100%; }
 }
