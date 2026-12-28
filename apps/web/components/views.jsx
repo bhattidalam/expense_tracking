@@ -146,6 +146,8 @@ function SpendingTrend({ trend }) {
       <div className="trend-plot">
         {ticks.map((tick) => <span className="trend-tick" key={tick} style={{ top: y(tick) + '%' }}><i>{chartMoney(tick)}</i></span>)}
         <div className="trend-area">
+          {trend.map(({ month, net }, index) => <span key={month} className={'trend-bar' + (index === trend.length - 1 ? ' last' : '')}
+            style={{ left: x(index) + '%', top: y(Math.max(0, net)) + '%', height: Math.abs(y(net) - y(0)) + '%' }} />)}
           <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d={line} style={{ d: `path("${line}")` }} /></svg>
           {trend.map(({ month, net }, index) => <span key={month} className={'trend-point' + (index === trend.length - 1 ? ' last' : '')}
             style={{ left: x(index) + '%', top: y(net) + '%' }}><i>{chartMoney(net)}</i></span>)}
