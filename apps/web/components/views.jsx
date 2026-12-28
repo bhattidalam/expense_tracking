@@ -108,7 +108,7 @@ function Stats({ snapshot, accounts }) {
   const deposits = !hasSavings ? chequing : chequing == null || savings == null ? null : chequing + savings;
   const owed = cards.length ? snapshot.cardBalance : 0;
   const depositName = hasSavings ? 'Chequing and savings' : 'Chequing';
-  return <div className="stats">
+  return <div className="stats totals">
     {spent}
     <Stat tone="paper" label="Cash after card balances" value={deposits == null || owed == null ? null : deposits - owed}
       note={depositName + ', less cards'} />
