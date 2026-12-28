@@ -9,3 +9,6 @@
 .playwright-mcp/
 node_modules/
 .next/
+out/
+.wrangler/
+.dev.vars*
