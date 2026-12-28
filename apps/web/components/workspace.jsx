@@ -9,6 +9,13 @@ import { AccountCard, AccountsView, accountEnding, accountType, CategoryView, di
   monthDate, monthYear, Overview, sortAccounts, statuses } from './views.jsx';
 
 const pages = { overview: 'Overview', transactions: 'Activity', accounts: 'Accounts', categories: 'Categories' };
+// Shown in the bottom tab bar on phones, matching the iPhone app.
+const tabIcons = {
+  overview: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  transactions: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  accounts: 'M3 7h18v12H3zM3 11h18',
+  categories: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z',
+};
 
 function ReportFilters({ month, months, account, accounts, onChange }) {
   return <>
@@ -20,7 +27,7 @@ function ReportFilters({ month, months, account, accounts, onChange }) {
         {entry.name} · {accountType(entry)}{entry.mask && ' · ' + accountEnding(entry)}
       </option>)}
     </select></label>
-    <label className="select pill"><span className="sr-only">Month</span><select name="month" value={month}
+    <label className="select pill month-filter"><span className="sr-only">Month</span><select name="month" value={month}
       onChange={(event) => onChange({ month: event.target.value })}>
       {months.map((value) => <option key={value} value={value}>{monthYear.format(monthDate(value))}</option>)}
     </select></label>
@@ -481,7 +488,8 @@ export function Workspace({ config, page, live, demo }) {
       </Link>
       <nav aria-label="Main">{Object.entries(pages).map(([key, label]) => <Link key={key}
         href={pageLink(key, { month: requestedMonth, account: requestedAccount })}
-        aria-current={key === page ? 'page' : undefined}>{label}</Link>)}</nav>
+        aria-current={key === page ? 'page' : undefined}>
+        <svg className="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={tabIcons[key]} /></svg>{label}</Link>)}</nav>
       {signOutControl}
     </header>
     <main id="main" tabIndex={-1}>
@@ -491,8 +499,8 @@ export function Workspace({ config, page, live, demo }) {
           account={requestedAccount} accounts={accounts} onChange={changeFilters} />}
         {page === 'accounts' && <button className="button solid large" type="button" disabled={linkBusy} onClick={() => openLink()}>
           + {connectLabel}</button>}
-        {['overview', 'transactions'].includes(page) && snapshot && !!cadAccounts.length && <button className="button solid large" type="button"
-          onClick={() => openDialog({ type: 'manual' })}>+ Add transaction</button>}
+        {['overview', 'transactions'].includes(page) && snapshot && !!cadAccounts.length && <button className="button solid large add" type="button"
+          onClick={() => openDialog({ type: 'manual' })}><span aria-hidden="true">+</span><span className="add-label">Add transaction</span></button>}
       </div>
       {error && !!snapshot && <div className="banner danger" role="alert"><p>{error}</p><button className="button" type="button" onClick={refresh}>Retry</button></div>}
       {linkError && <div className="banner danger" role="alert">
