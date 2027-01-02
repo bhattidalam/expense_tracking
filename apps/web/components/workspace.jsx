@@ -327,7 +327,10 @@ export function Workspace({ config, page, live, demo }) {
         try {
           if (connectionId) await api('connections/' + connectionId + '/resume', { method: 'POST' });
           else await api('connections/exchange', {
-            method: 'POST', body: { publicToken, institution: metadata?.institution?.name },
+            method: 'POST', body: {
+              publicToken, institution: metadata?.institution?.name,
+              accounts: (metadata?.accounts || []).map(({ name, mask, subtype }) => ({ name, mask, subtype })),
+            },
           });
           cleanUp();
           setNotice('Connection saved. Importing transactions.');
@@ -339,7 +342,7 @@ export function Workspace({ config, page, live, demo }) {
       },
       onEvent: (name, metadata) => {
         if (!succeeded && name === 'ERROR' && metadata?.error_code) {
-          setLinkError(linkErrorDetails(metadata.error_code, metadata));
+          setLinkError({ ...linkErrorDetails(metadata.error_code, metadata), connectionId });
         }
       },
       onExit: (problem, metadata) => {
@@ -348,6 +351,7 @@ export function Workspace({ config, page, live, demo }) {
           setLinkError((previous) => {
             if (!problem && !previous) return null;
             return {
+              connectionId,
               code: details.code ?? previous?.code,
               session: details.session ?? previous?.session,
               request: details.request ?? previous?.request,
@@ -509,7 +513,7 @@ export function Workspace({ config, page, live, demo }) {
           linkError.session && 'Link session ID ' + linkError.session,
           linkError.request && 'Request ID ' + linkError.request,
         ].filter(Boolean).join(' · ')}</p>
-        <button className="button" type="button" disabled={linkBusy} onClick={() => openLink()}>Try again</button>
+        <button className="button" type="button" disabled={linkBusy} onClick={() => openLink(linkError.connectionId)}>Try again</button>
       </div>}
       {importing && <div className="banner" role="status"><p><strong>Importing transactions.</strong> Accounts may appear before their history is ready.</p></div>}
       {needsAttention && page !== 'accounts' && <div className="banner warning" role="status">
@@ -534,7 +538,7 @@ export function Workspace({ config, page, live, demo }) {
         </Message>}
       {report && !noAccounts && page === 'overview' &&
         <div className="report" aria-busy={reportStale}><Overview snapshot={report} accounts={accounts} onDetails={openDialog} href={reportLink} /></div>}
-      {snapshot && page === 'accounts' && <AccountsView {...wallet} onDetails={openDialog} onReconnect={openLink} onSync={syncNow} syncing={requestedSync?.id} />}
+      {snapshot && page === 'accounts' && <AccountsView {...wallet} onDetails={openDialog} onReconnect={openLink} onAddAccounts={demo ? undefined : openLink} onSync={syncNow} syncing={requestedSync?.id} />}
       {report && page === 'categories' && <div className="report" aria-busy={reportStale}><CategoryView snapshot={report} href={reportLink} /></div>}
       {snapshot && page === 'transactions' && <section className="ledger" aria-label="Activity">
         <form className="panel filters" onSubmit={(event) => { event.preventDefault(); changeFilters({ query: merchant.trim() }); }}>
