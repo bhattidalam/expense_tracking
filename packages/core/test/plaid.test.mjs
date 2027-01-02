@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import test from 'node:test';
 import { acceptsPublicToken, initialLink, PlaidError } from '../src/plaid/client.mjs';
-import { normalizeTransaction, pullSync } from '../src/plaid/sync.mjs';
+import { encryptToken, normalizeTransaction, pullSync } from '../src/plaid/sync.mjs';
+import { syncActions } from '../src/plaid/sync-actions.mjs';
 import { verifiedWebhook } from '../src/plaid/verify-webhook.mjs';
 
 function fixtureEnvironment(context, values) {
@@ -119,7 +120,7 @@ test('production Link uses the Canadian Transactions product, selected subtypes 
     assert.deepEqual(request.country_codes, ['CA']);
     assert.deepEqual(request.products, ['transactions']);
     assert.deepEqual(request.account_filters, {
-      depository: { account_subtypes: ['checking'] },
+      depository: { account_subtypes: ['checking', 'savings'] },
       credit: { account_subtypes: ['credit card'] },
     });
     assert.equal(request.link_customization_name, 'ca-spending');
@@ -135,18 +136,41 @@ test('production Link uses the Canadian Transactions product, selected subtypes 
   assert.equal(fetchMock.mock.callCount(), 1);
 });
 
-test('production sync persists only chequing and credit cards and their transactions', async (context) => {
+test('production sync persists only chequing, savings and credit cards and their transactions', async (context) => {
   fixtureEnvironment(context, { PLAID_ENV: 'production' });
   const credit = { ...account, account_id: 'credit', type: 'credit', subtype: 'credit card' };
   const savings = { ...account, account_id: 'savings', subtype: 'savings' };
+  const loan = { ...account, account_id: 'loan', type: 'loan', subtype: 'mortgage' };
   const pull = await pullSync('fixture', null, async (path) => {
-    if (path === '/accounts/get') return { accounts: [account, credit, savings] };
+    if (path === '/accounts/get') return { accounts: [account, credit, savings, loan] };
     return page('next', { added: [
       transaction,
       { ...transaction, account_id: 'credit', transaction_id: 'credit-item' },
       { ...transaction, account_id: 'savings', transaction_id: 'savings-item' },
+      { ...transaction, account_id: 'loan', transaction_id: 'loan-item' },
     ] });
   });
-  assert.deepEqual(pull.p_accounts.map((item) => item.provider_account_id), ['test-account', 'credit']);
-  assert.deepEqual(pull.p_transactions.map((item) => item.provider_transaction_id), ['test-transaction', 'credit-item']);
+  assert.deepEqual(pull.p_accounts.map((item) => item.provider_account_id), ['test-account', 'credit', 'savings']);
+  assert.deepEqual(pull.p_transactions.map((item) => item.provider_transaction_id), ['test-transaction', 'credit-item', 'savings-item']);
+});
+
+test('update mode offers new accounts to a healthy bank but only a sign-in to one that needs it', async (context) => {
+  fixtureEnvironment(context, {
+    PLAID_ENV: 'production', PLAID_CLIENT_ID: 'fixture-id', PLAID_SECRET: 'fixture-secret',
+    PLAID_TOKEN_KEY: '0'.repeat(64),
+  });
+  const sent = [];
+  context.mock.method(globalThis, 'fetch', async (url, options) => {
+    sent.push(JSON.parse(options.body));
+    return Response.json({ link_token: 'fixture-link-token' });
+  });
+  for (const status of ['connected', 'reauth_required']) {
+    const item = { status, encrypted_access_token: encryptToken('fixture-access') };
+    const actions = syncActions({ rpc: async () => ({ data: [item] }) });
+    await actions.handle(new Request('https://sync/update', { method: 'POST', body: '{"owner":"o","id":"c"}' }));
+  }
+  assert.deepEqual(sent[0].update, { account_selection_enabled: true });
+  assert.deepEqual(sent[0].account_filters.depository.account_subtypes, ['checking', 'savings']);
+  assert.equal(sent[1].update, undefined);
+  assert.equal(sent[1].account_filters, undefined);
 });

@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { RequestError, errorReply, jsonBody, reply } from '../http.mjs';
-import { acceptsPublicToken, plaid, linkFields, PlaidError } from './client.mjs';
+import { accountFilters, acceptsPublicToken, plaid, linkFields, plaidEnvironment, PlaidError } from './client.mjs';
 import { decryptToken, encryptToken, pullSync } from './sync.mjs';
 
 const MAX_ATTEMPTS = 6;
@@ -97,8 +97,12 @@ export function syncActions(db) {
     if (action === 'update') {
       const [item] = await rpc('get_plaid_connection', scope);
       if (!item || item.status === 'disconnecting') throw new RequestError(404, 'That connection is unavailable.');
+      // A healthy bank opens update mode to share more accounts. One that needs a new sign-in only signs in.
+      const addAccounts = item.status !== 'reauth_required';
       const { link_token } = await plaid('/link/token/create', {
         ...linkFields(body.owner), access_token: decryptToken(item.encrypted_access_token),
+        ...(addAccounts ? { update: { account_selection_enabled: true } } : {}),
+        ...(addAccounts && plaidEnvironment() === 'production' ? { account_filters: accountFilters } : {}),
       });
       return { linkToken: link_token };
     }

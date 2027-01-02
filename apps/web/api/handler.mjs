@@ -3,7 +3,7 @@ import { acceptsPublicToken, initialLink, plaidEnvironment, PlaidError } from '@
 import { verifiedWebhook } from '@expense/core/plaid/verify-webhook.mjs';
 import { isUuid } from '@expense/core/reporting.mjs';
 import { publicConfig, supabase } from '@expense/core/supabase/client.mjs';
-import { listAccounts, listTransactions, manualPurchase, overview } from '@expense/core/supabase/dashboard.mjs';
+import { alreadyConnected, listAccounts, listTransactions, manualPurchase, overview } from '@expense/core/supabase/dashboard.mjs';
 
 async function authenticate(request) {
   const match = request.headers.get('authorization')?.match(/^Bearer ([^\s]+)$/i);
@@ -45,10 +45,13 @@ export async function handleApi(request, { syncService }) {
     if (method === 'POST' && path === 'transactions') return reply(await manualPurchase(db, owner, await jsonBody(request)), 201);
     if (method === 'POST' && path === 'connections/link-token') return reply(await initialLink(owner));
     if (method === 'POST' && path === 'connections/exchange') {
-      const { publicToken, institution } = await jsonBody(request);
+      const { publicToken, institution, accounts } = await jsonBody(request);
       if (!acceptsPublicToken(publicToken)) throw new RequestError(400, 'The Link token does not match this Plaid environment.');
-      const institutionName = typeof institution === 'string' && institution.trim().slice(0, 120);
-      return reply(await syncService('exchange', { owner, publicToken, institutionName: institutionName || 'Connected institution' }), 202);
+      const institutionName = (typeof institution === 'string' && institution.trim().slice(0, 120)) || 'Connected institution';
+      if (alreadyConnected(await listAccounts(db), institutionName, Array.isArray(accounts) ? accounts : [])) {
+        throw new RequestError(409, 'This bank is already connected. To share another of its accounts, use Add accounts on the Accounts page.');
+      }
+      return reply(await syncService('exchange', { owner, publicToken, institutionName }), 202);
     }
 
     const [, id, action] = path.match(/^connections\/([^/]+)(?:\/(update|resume|sync))?$/) || [];

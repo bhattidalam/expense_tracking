@@ -76,26 +76,43 @@ export function hasPurchase(refund, purchases) {
     purchase.amount_minor >= -refund.amount_minor);
 }
 
+// Refunds are matched oldest first, and each one uses up that much of a purchase.
+export function matchedRefunds(refunds, purchases) {
+  const left = purchases.map((purchase) => ({ ...purchase })).sort((a, b) => a.amount_minor - b.amount_minor);
+  const matched = new Set();
+  for (const refund of [...refunds].sort((a, b) => a.reporting_date.localeCompare(b.reporting_date))) {
+    const purchase = left.find((candidate) => hasPurchase(refund, [candidate]));
+    if (!purchase) continue;
+    purchase.amount_minor += refund.amount_minor;
+    matched.add(refund.id);
+  }
+  return matched;
+}
+
 // One paged query for all refunds, to stay within the calls a Worker may make per request.
+// It reaches further back than the refunds shown, so earlier refunds use up their purchases first.
 async function matchRefunds(db, records) {
   const refunds = records.filter((record) => record.kind === 'refund' && record.account_id);
-  const purchases = [];
+  const history = [];
+  let earliest;
   if (refunds.length) {
     const dates = refunds.map((refund) => refund.reporting_date).sort();
+    earliest = refundWindowStart(dates[0]);
     let cursor;
     for (;;) {
-      const query = db.from('transactions').select('id,account_id,merchant,category,reporting_date,amount_minor')
-        .eq('kind', 'purchase').eq('pending', false).eq('currency', 'CAD').eq('source', 'plaid')
+      const query = db.from('transactions').select('id,account_id,merchant,category,reporting_date,amount_minor,kind')
+        .in('kind', ['purchase', 'refund']).eq('pending', false).eq('currency', 'CAD').eq('source', 'plaid')
         .in('account_id', [...new Set(refunds.map((refund) => refund.account_id))])
-        .gte('reporting_date', refundWindowStart(dates[0])).lte('reporting_date', dates.at(-1))
-        .gte('amount_minor', Math.min(...refunds.map((refund) => -refund.amount_minor)));
+        .gte('reporting_date', refundWindowStart(earliest)).lte('reporting_date', dates.at(-1));
       const page = await checked(sortedTransactions(after(query, cursor)).limit(1000));
-      purchases.push(...page);
+      history.push(...page);
       if (page.length < 1000) break;
       cursor = cursorFor(page.at(-1));
     }
   }
-  const matched = new Set(refunds.filter((refund) => hasPurchase(refund, purchases)).map((refund) => refund.id));
+  const competing = history.filter((record) => record.kind === 'refund' && record.reporting_date >= earliest);
+  const byId = new Map([...competing, ...refunds].map((refund) => [refund.id, refund]));
+  const matched = matchedRefunds([...byId.values()], history.filter((record) => record.kind === 'purchase'));
   return records.filter((record) => record.kind !== 'refund' || matched.has(record.id));
 }
 
@@ -182,6 +199,18 @@ export async function overview(db, search) {
     month, today, months, account, wallet, available: balances(wallet.accounts),
     cardBalance: creditBalance(wallet.accounts), ...monthReport(expenses, month, months.at(-1), showTrend),
   };
+}
+
+// Linking a bank again would import every account and transaction a second time.
+export function alreadyConnected({ accounts, connections }, institution, linking) {
+  return connections.some((connection) => {
+    if (connection.institution_name !== institution || connection.status === 'disconnecting') return false;
+    const existing = accounts.filter(({ connection_id: id }) => id === connection.id);
+    // Still importing, so there is nothing to compare with yet.
+    if (!existing.length) return true;
+    return linking.some((account) => existing.some((other) => other.subtype === account?.subtype &&
+      (account.mask ? other.mask === account.mask : other.name === account.name)));
+  });
 }
 
 export async function manualPurchase(db, owner, body) {

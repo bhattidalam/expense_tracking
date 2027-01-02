@@ -47,7 +47,7 @@ For webhook testing, set `PLAID_WEBHOOK_URL` in `.env` to a public HTTPS URL tha
 
 ## Connect real Canadian accounts
 
-The live app uses Plaid Production and limits the import to chequing and credit-card accounts that support Transactions. Check your target institutions in Link. Enable real-data access and Transactions for your application in the Plaid Dashboard, and configure the applicable Canadian use case under Link customization. [Plaid launch checklist](https://plaid.com/docs/launch-checklist/)
+The live app uses Plaid Production and limits the import to chequing, savings and credit card accounts that support Transactions. To add an account to a bank you already connected, use **Accounts → Add accounts**. Check your target institutions in Link. Enable real-data access and Transactions for your application in the Plaid Dashboard, and configure the applicable Canadian use case under Link customization. [Plaid launch checklist](https://plaid.com/docs/launch-checklist/)
 
 Use a separate Supabase project or isolated instance for real account data. Apply the migration in `supabase/migrations/` and provision your own app sign-in in Supabase Authentication. For hosted Supabase, use the migrations-only `supabase db push --remote` against the intended project. Leave the local seed and its test sign-ins in Sandbox. [Supabase migration guide](https://supabase.com/docs/guides/deployment/database-migrations)
 

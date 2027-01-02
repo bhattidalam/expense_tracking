@@ -22,9 +22,13 @@ export function acceptsPublicToken(token) {
     token.startsWith('public-' + environment + '-') && /^public-[a-z]+-[a-zA-Z0-9-]+$/.test(token);
 }
 
+// The accounts the app imports, in the shape Link's account filters take.
+const accountSubtypes = { depository: ['checking', 'savings'], credit: ['credit card'] };
+export const accountFilters = Object.fromEntries(
+  Object.entries(accountSubtypes).map(([type, subtypes]) => [type, { account_subtypes: subtypes }]));
+
 export function supportsAccount(account) {
-  return (account.type === 'depository' && account.subtype === 'checking') ||
-    (account.type === 'credit' && account.subtype === 'credit card');
+  return Boolean(accountSubtypes[account.type]?.includes(account.subtype));
 }
 
 function callbackUrl(value, { allowHttp = false } = {}) {
@@ -81,12 +85,7 @@ export async function initialLink(owner) {
     ...linkFields(owner),
     products: ['transactions'],
     transactions: { days_requested: 730 },
-    ...(environment === 'production' ? {
-      account_filters: {
-        depository: { account_subtypes: ['checking'] },
-        credit: { account_subtypes: ['credit card'] },
-      },
-    } : {}),
+    ...(environment === 'production' ? { account_filters: accountFilters } : {}),
     ...(webhook ? { webhook } : {}),
   });
   return { linkToken: link_token };

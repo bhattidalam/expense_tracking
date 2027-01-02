@@ -261,7 +261,7 @@ export const statuses = {
   syncing: 'Importing transactions', connected: 'Connected', error: 'Sync failed', reauth_required: 'Reconnect required', disconnecting: 'Disconnect in progress',
 };
 
-export function AccountsView({ accounts, connections, onDetails, onReconnect, onSync, syncing }) {
+export function AccountsView({ accounts, connections, onDetails, onReconnect, onAddAccounts, onSync, syncing }) {
   return <>
     {!!accounts.length && <ul className="account-grid">{sortAccounts(accounts).map((account) => <li key={account.id} className="rise">
       <button className="panel account-card" type="button" aria-haspopup="dialog" onClick={() => onDetails({ type: 'account', data: account })}>
@@ -278,6 +278,8 @@ export function AccountsView({ accounts, connections, onDetails, onReconnect, on
           {connection.status === 'reauth_required' && <button className="button solid" type="button" onClick={() => onReconnect(connection.id)}>Reconnect</button>}
           {['connected', 'error'].includes(connection.status) && <button className="button" type="button"
             disabled={!!syncing} onClick={() => onSync(connection)}>{syncing === connection.id ? 'Sync requested' : 'Sync now'}</button>}
+          {onAddAccounts && ['connected', 'error'].includes(connection.status) && <button className="button" type="button"
+            onClick={() => onAddAccounts(connection.id)}>Add accounts</button>}
           <button className="button danger" type="button" onClick={() => onDetails({ type: 'disconnect', data: connection })}>Disconnect</button>
         </div>
       </li>)}</ul>
